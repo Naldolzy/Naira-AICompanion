@@ -1,0 +1,169 @@
+============================================================
+  NAIRA AI Companion -- Starting Server (STABLE MODE)
+============================================================
+  Mode: NO auto-reload - server tidak restart sendiri
+  Gunakan ini saat chat/pakai NAIRA normal
+============================================================
+[*] Memulai NAIRA AI Backend (stable mode)...
+[*] Web Chat UI: http://localhost:8000/ui
+[*] VTube Studio API: ws://localhost:8001
+[*] Untuk stop: tekan CTRL+C
+============================================================
+[LongTermMemory] Siap. 0 fakta tersimpan.
+[TTS] PC TTS LAN client aktif → http://192.168.18.31:8765
+[TTS] Engine: Naira PC TTS LAN → http://192.168.18.31:8765
+[UserProfile] Profil dimuat: ['nama']
+[SysMouse] WS broadcast ke browser terdaftar.
+[Live2D] Model files served at /live2d-model
+INFO:     Started server process [22196]
+INFO:     Waiting for application startup.
+==================================================
+  NAIRA AI Backend -- Starting Up
+==================================================
+2026-10-17 21:24:45,262 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-10-17 21:24:45,263 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("user_profiles")
+2026-10-17 21:24:45,263 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-10-17 21:24:45,268 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("chat_sessions")
+2026-10-17 21:24:45,269 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-10-17 21:24:45,269 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("chat_messages")
+2026-10-17 21:24:45,269 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-10-17 21:24:45,270 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("memory_facts")
+2026-10-17 21:24:45,270 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-10-17 21:24:45,271 INFO sqlalchemy.engine.Engine COMMIT
+[DB] Database siap di: ./data/naira.db
+[Startup] LLM Provider: 9router
+[Startup] LLM Model: qwen/qwen3.8-27b
+[Startup] Debug mode: True
+[Startup] Server: http://0.0.0.0:8000
+[Startup] VTube Studio: connecting di background (port 8001)...
+[Startup] Perception Loop: aktif (window detection tiap 3s)
+==================================================
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+[VTS-Background] Mencoba konek ke VTube Studio ws://localhost:8001 ...
+[VTSBridge] Terhubung ke VTube Studio di ws://localhost:8001
+[VTSBridge] Token ditemukan di file: 47521b11a52fcc086a4e...
+[VTSBridge] Autentikasi berhasil dengan token tersimpan!
+[VTSBridge] Custom params: 19 baru dibuat, 0 sudah ada (19 total)
+[VTSBridge] PENTING: Bind custom params ke Live2D di VTS Model Settings!
+[VTSBridge] Params aktif: ['NairaMouthOpen', 'NairaMouthForm', 'NairaAngleX', 'NairaAngleY', 'NairaAngleZ', 'NairaEyeLOpen', 'NairaEyeROpen', 'NairaEyeBallX', 'NairaEyeBallY', 'NairaBrowLY', 'NairaBrowRY', 'NairaCheek', 'NairaBodyAngleX', 'NairaBodyAngleY', 'NairaBodyAngleZ', 'NairaBreath', 'NairaEyeSmileL', 'NairaEyeSmileR', 'NairaAhogeTwitch']
+[VTSBridge] Animation engine AKTIF (30fps, spring-smoothed)!
+[VTS-Background] VTube Studio TERHUBUNG! Avatar NAIRA aktif.
+[SysMouse] Background task dimulai.
+[SysMouse] WS broadcast ke browser terdaftar.
+[VTSBridge] Animation loop berjalan (30fps).
+[SysMouse] System mouse tracker aktif | resolusi 1280x800
+[TTS] Synthesize via naira_pc_tts | emotion=playful | len=78
+[PC-TTS] [laptop-1792248436653] Read timeout (30.0s) — synthesis terlalu lambat
+[TTS] PC TTS gagal/offline — fallback ke 9Router/Edge TTS
+[TTS-Edge] Network error (→ fallback ke gTTS): 403, message='Invalid response status', url='wss://speech.pl
+[TTS] Edge TTS gagal, fallback ke gTTS...
+[TTS-gTTS] Audio disimpan: C:\laragon\www\naira-ai-companion\data\audio_temp\response_1792248467820.mp3
+[VTSBridge] SPEAK emotion=playful dur=4.8s styles=['calm', 'lively'] intro=none face={'NairaEyeLOpen': 0.85, 'NairaEyeROpen': 0.85, 'NairaMouthForm': 0.72, 'NairaBrowLY': 0.4, 'NairaBrowRY': 0.4, 'NairaCheek': 0.24, 'NairaEyeSmileL': 0.52, 'NairaEyeSmileR': 0.52}
+[TTS] Synthesize via naira_pc_tts | emotion=pouty | len=72
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+[VTSBridge] [STOP] Idle animation DIHENTIKAN.
+[VTSBridge] Koneksi ditutup
+ERROR:    Traceback (most recent call last):
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 195, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\base_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\server.py", line 81, in serve
+    await self._serve(sockets)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\server.py", line 100, in _serve
+    await self.shutdown(sockets=sockets)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\server.py", line 302, in shutdown
+    await self.lifespan.shutdown()
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\lifespan\on.py", line 70, in shutdown
+    await self.shutdown_event.wait()
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\locks.py", line 213, in wait
+    await fut
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\starlette\routing.py", line 648, in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 221, in __aexit__
+    await anext(self.gen)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\fastapi\routing.py", line 240, in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 221, in __aexit__
+    await anext(self.gen)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\fastapi\routing.py", line 240, in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 221, in __aexit__
+    await anext(self.gen)
+  File "C:\laragon\www\naira-ai-companion\backend\main.py", line 82, in lifespan
+    await asyncio.gather(*tasks, return_exceptions=True)
+  File "C:\laragon\www\naira-ai-companion\frontend-live2d\vts_bridge.py", line 1109, in _system_mouse_loop
+    await asyncio.sleep(0.05)  # ~20fps ke browser (lerp akan smooth-kan di browser)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\tasks.py", line 718, in sleep
+    return await future
+           ^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\__main__.py", line 4, in <module>
+    uvicorn.main()
+    ~~~~~~~~~~~~^^
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\click\core.py", line 1569, in __call__
+    return self.main(*args, **kwargs)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\click\core.py", line 1490, in main
+    rv = self.invoke(ctx)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\click\core.py", line 1353, in invoke
+    return ctx.invoke(self.callback, **ctx.params)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\click\core.py", line 907, in invoke
+    return callback(*args, **kwargs)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\main.py", line 440, in main
+    run(
+    ~~~^
+        app,
+        ^^^^
+    ...<48 lines>...
+        reset_contextvars=reset_contextvars,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\main.py", line 621, in run
+    server.run()
+    ~~~~~~~~~~^^
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\server.py", line 77, in run
+    return asyncio_run(self.serve(sockets=sockets), loop_factory=self.config.get_loop_factory())
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 195, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\base_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\server.py", line 81, in serve
+    await self._serve(sockets)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\server.py", line 100, in _serve
+    await self.shutdown(sockets=sockets)
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\server.py", line 302, in shutdown
+    await self.lifespan.shutdown()
+  File "C:\laragon\www\naira-ai-companion\venv\Lib\site-packages\uvicorn\lifespan\on.py", line 70, in shutdown
+    await self.shutdown_event.wait()
+  File "C:\Users\MyBook Hype AMD\AppData\Local\Programs\Python\Python313\Lib\asyncio\locks.py", line 213, in wait
+    await fut
+asyncio.exceptions.CancelledError
+Terminate batch job (Y/N)?

@@ -1,0 +1,50 @@
+@echo off
+REM =====================================================
+REM  Naira TTS PC Service — Start Script
+REM  Jalankan dari folder C:\Naira-TTS-Server\
+REM  Hentikan dengan menekan Ctrl+C di jendela ini.
+REM =====================================================
+
+echo ============================================
+echo  Naira TTS PC Service
+echo ============================================
+echo  Pastikan .venv sudah terinstal dan PyTorch
+echo  CUDA terverifikasi sebelum menjalankan ini.
+echo.
+echo  Stop: tekan Ctrl+C di jendela ini.
+echo ============================================
+echo.
+
+REM Pindah ke folder ini (agar relative path benar)
+cd /d "%~dp0"
+
+REM Cek apakah venv ada
+if not exist ".venv\Scripts\python.exe" (
+    echo ERROR: .venv tidak ditemukan di %~dp0
+    echo Jalankan setup terlebih dahulu:
+    echo   py -3.11 -m venv .venv
+    echo   .venv\Scripts\pip install -r requirements.txt
+    pause
+    exit /b 1
+)
+
+REM Load .env jika ada (Windows tidak auto-load .env, uvicorn perlu python-dotenv)
+if not exist ".env" (
+    echo PERINGATAN: File .env tidak ditemukan.
+    echo Salin .env.example ke .env dan isi TTS_PORT, TTS_DEVICE, TTS_API_TOKEN.
+    echo.
+)
+
+REM Jalankan server
+REM --workers 1: satu worker agar model GPU tidak di-load berkali-kali
+REM --no-access-log: kurangi noise di log, error tetap tampil
+.venv\Scripts\python.exe -m uvicorn app.main:app ^
+    --host 0.0.0.0 ^
+    --port %TTS_PORT% ^
+    --workers 1 ^
+    --no-access-log ^
+    --log-level info
+
+echo.
+echo Service berhenti.
+pause

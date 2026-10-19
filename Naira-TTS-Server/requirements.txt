@@ -1,0 +1,48 @@
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+
+# ─────────────────────────────────────────────
+# PIPELINE TTS + RVC v2 (Engine Default: tts_rvc)
+# ─────────────────────────────────────────────
+
+# Tahap 1 - Base TTS (Bahasa Indonesia fasih)
+edge-tts>=6.1.9
+
+# Tahap 2 - Audio Processing (MP3 → WAV conversion)
+soundfile>=0.12.1
+scipy>=1.11.0
+numpy>=1.24.0
+
+# Tahap 2 - RVC v2 Voice Conversion (pilih SALAH SATU):
+# Opsi A — Paling mudah, langsung pip install:
+#   pip install rvc-python
+# Opsi B — Alternatif:
+#   pip install rvclib
+
+# ─────────────────────────────────────────────
+# PyTorch dengan CUDA (WAJIB untuk RVC di GPU)
+# Dapatkan perintah install yang tepat dari:
+#   https://pytorch.org/get-started/locally/
+#
+# Contoh untuk CUDA 12.1 (RTX 5060):
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121
+#
+# Contoh untuk CUDA 12.6+ (driver terbaru):
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
+# ─────────────────────────────────────────────
+
+# ─────────────────────────────────────────────
+# Bobot model pendukung RVC (unduh manual ke folder voices/):
+#   hubert_base.pt  → https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/hubert_base.pt
+#   rmvpe.pt        → https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt
+# ─────────────────────────────────────────────
+
+# ─────────────────────────────────────────────
+# ENGINE LAMA (Chatterbox) — Opsional
+# ─────────────────────────────────────────────
+# Jika ingin kembali ke chatterbox: set TTS_ENGINE=chatterbox di .env
+# lalu aktifkan baris berikut:
+# chatterbox-tts

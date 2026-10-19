@@ -1,0 +1,3043 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAIRA AI — Companion Chat</title>
+  <meta name="description" content="Chat dengan NAIRA, AI companion virtual berbasis karakter dengan kepribadian unik dan ekspresi emosi real-time." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- Live2D Cubism Core SDK -->
+  <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+  <!-- PIXI.js v6 (dibutuhkan pixi-live2d-display 0.4.x) -->
+  <script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js"></script>
+  <!-- pixi-live2d-display: load model Live2D Cubism 3/4 langsung di browser -->
+  <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js"></script>
+  <style>
+    /* ===================== DESIGN TOKENS ===================== */
+    /* ===== NAIRA ICE DESIGN SYSTEM ===== */
+    /* Palette: Soft Ice × Midnight — inspired by Naira's white/silver/ice-blue character */
+    :root {
+      /* Backgrounds — deep navy, not purple */
+      --bg-base:       #10141C;
+      --bg-surface:    #151B26;
+      --bg-elevated:   #1C2430;
+      --bg-card:       rgba(255,255,255,0.04);
+      --bg-card-hover: rgba(169,217,245,0.06);
+
+      /* Borders — subtle, not glowing */
+      --border:        rgba(255,255,255,0.07);
+      --border-subtle: rgba(255,255,255,0.04);
+      --border-accent: rgba(169,217,245,0.25);
+
+      /* Accent — ice blue (Naira's hair/eye color), not purple */
+      --ice-400: #A9D9F5;
+      --ice-500: #77BDE7;
+      --ice-600: #4FA3D1;
+      --blush:   #E9B4BD;
+      --blush-soft: rgba(233,180,189,0.6);
+
+      /* Status */
+      --green-400:  #6EE7B7;
+      --red-400:    #FCA5A5;
+      --yellow-400: #FDE68A;
+      --teal-400:   #5EEAD4;
+
+      /* Typography */
+      --text-primary:   #EEF3F8;
+      --text-secondary: #A7B4C5;
+      --text-muted:     #5A6878;
+      --text-accent:    #A9D9F5;
+
+      /* Radii — consistent 10/14/20 scale */
+      --radius-sm:  6px;
+      --radius-md:  12px;
+      --radius-lg:  18px;
+      --radius-xl:  24px;
+      --radius-pill: 100px;
+
+      /* Shadows — tinted to background hue */
+      --shadow-sm:   0 2px 8px rgba(0,0,0,0.3);
+      --shadow-md:   0 4px 20px rgba(0,0,0,0.4);
+      --shadow-card: 0 8px 32px rgba(0,0,0,0.35);
+
+      /* Fonts */
+      --font-ui:    'Inter', system-ui, sans-serif;
+      --font-brand: 'Outfit', 'Inter', sans-serif;
+      --font-mono:  'Geist Mono', 'Courier New', monospace;
+    }
+
+    /* ===== RESET ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: var(--font-ui);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    button { cursor: pointer; border: none; outline: none; background: none; font-family: inherit; }
+    button:focus-visible { outline: 2px solid var(--ice-400); outline-offset: 2px; }
+    input, textarea { font-family: inherit; outline: none; border: none; background: none; }
+
+    /* ===== LAYOUT ===== */
+    .app {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ===== SUBTLE BACKGROUND — no orbs, no pulsing ===== */
+    .bg-orbs {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      /* Single very subtle ice-blue glow at top-left — character's light source */
+      background:
+        radial-gradient(ellipse 600px 400px at -10% 0%, rgba(119,189,231,0.04) 0%, transparent 70%),
+        radial-gradient(ellipse 400px 600px at 110% 100%, rgba(233,180,189,0.03) 0%, transparent 70%);
+    }
+    /* Hide the old orb divs */
+    .orb { display: none; }
+
+    /* ===== LEFT PANEL — CHARACTER ===== */
+    .panel-avatar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;   /* was center — changed so children fill full width */
+      gap: 0;
+      padding: 0;
+      border-right: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-base) 100%);
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* Brand header — clearly distinct from main panel */
+    .brand {
+      width: 100%;
+      padding: 16px 20px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);  /* subtle lift vs panel bg */
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 30px; height: 30px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--ice-500), var(--ice-600));
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 15px;
+      font-weight: 800;
+      font-family: var(--font-brand);
+      color: #fff;
+      letter-spacing: -0.5px;
+      box-shadow: 0 2px 8px rgba(119,189,231,0.25);
+    }
+    .brand-text { display: flex; flex-direction: column; }
+    .brand-logo {
+      font-family: var(--font-brand);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.5px;
+      line-height: 1.2;
+    }
+    .brand-subtitle {
+      font-size: 9px;
+      font-weight: 400;
+      color: var(--text-muted);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    /* Avatar area — takes remaining space, centering avatar inside */
+    .avatar-container {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+      padding: 12px 16px;
+      overflow: hidden;
+    }
+
+    /* Avatar frame — no spinning ring, just clean presentation */
+    .avatar-frame {
+      position: relative;
+      width: min(200px, 48vh);
+      height: min(200px, 48vh);
+      flex-shrink: 0;
+    }
+    /* Subtle ambient halo — very restrained */
+    .avatar-frame::before {
+      content: '';
+      position: absolute;
+      inset: -12px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(169,217,245,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    /* Removed: .avatar-ring — no spinning conic gradient */
+    .avatar-ring { display: none; }
+
+    .avatar-img {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 40% 35%, rgba(119,189,231,0.12), rgba(16,20,28,0.9));
+      font-size: 70px;
+      overflow: hidden;
+      border: 1.5px solid rgba(169,217,245,0.3);
+    }
+    #live2d-canvas {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 50%;
+      overflow: hidden;
+      background: transparent;
+    }
+    .live2d-loading {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      background: radial-gradient(circle, rgba(21,27,38,0.92), rgba(16,20,28,0.98));
+    }
+    /* Loading dot animation for live2d */
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(1.2); }
+    }
+
+    /* Emotion Badge — compact, character-appropriate */
+    .emotion-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.4s ease;
+      min-width: 90px;
+      justify-content: center;
+    }
+    .emotion-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--ice-400);
+      flex-shrink: 0;
+    }
+    .emotion-label { color: var(--text-secondary); }
+
+    /* Emotion colors — ice-adjacent palette, no neon */
+    .emotion-neutral   .emotion-dot { background: var(--ice-400); }
+    .emotion-playful   .emotion-dot { background: #B8A9F5; }
+    .emotion-smug      .emotion-dot { background: var(--blush); }
+    .emotion-caring    .emotion-dot { background: var(--green-400); }
+    .emotion-pouty     .emotion-dot { background: var(--yellow-400); }
+    .emotion-excited   .emotion-dot { background: var(--teal-400); }
+    .emotion-flustered .emotion-dot { background: var(--red-400); }
+
+    /* ===== INNER STATE BAR (left panel) ===== */
+    .inner-state-section {
+      width: 100%;
+      padding: 8px 16px 12px;
+      flex-shrink: 0;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .inner-state-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.85;
+      transition: opacity 0.3s;
+    }
+    .inner-state-bar:hover { opacity: 1; }
+    .mood-emoji {
+      font-size: 14px;
+      line-height: 1;
+      transition: transform 0.3s;
+      flex-shrink: 0;
+    }
+    .state-pills {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex: 1;
+    }
+    .state-pill { display: flex; align-items: center; gap: 3px; flex: 1; }
+    .pill-label { font-size: 8px; opacity: 0.5; flex-shrink: 0; }
+    .pill-track {
+      flex: 1;
+      height: 2px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .pill-fill { height: 100%; border-radius: 2px; transition: width 1.2s ease; }
+    .energy-fill  { background: linear-gradient(90deg, #F59E0B, #FCD34D); }
+    .social-fill  { background: linear-gradient(90deg, var(--ice-500), var(--blush)); }
+    .behavior-badge {
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(169,217,245,0.08);
+      color: rgba(169,217,245,0.6);
+      border: 1px solid rgba(169,217,245,0.12);
+      transition: all 0.4s;
+      flex-shrink: 0;
+    }
+    .behavior-badge.playing   { background: rgba(110,231,183,0.08); color: #6EE7B7; border-color: rgba(110,231,183,0.18); }
+    .behavior-badge.helping   { background: rgba(169,217,245,0.08); color: var(--ice-400); border-color: var(--border-accent); }
+    .behavior-badge.idle      { background: transparent; color: var(--text-muted); border-color: var(--border-subtle); }
+    .behavior-badge.excited   { background: rgba(253,230,138,0.08); color: #FDE68A; border-color: rgba(253,230,138,0.2); }
+    .behavior-badge.conversing{ background: rgba(233,180,189,0.08); color: var(--blush); border-color: rgba(233,180,189,0.2); }
+    .behavior-badge.browsing  { background: rgba(94,234,212,0.08); color: var(--teal-400); border-color: rgba(94,234,212,0.18); }
+
+    /* ===== DEV PANEL (Live2D params — collapsed by default) ===== */
+    .dev-panel {
+      width: 100%;
+      flex-shrink: 0;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .dev-panel-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 16px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      transition: color 0.2s;
+    }
+    .dev-panel-toggle:hover { color: var(--text-secondary); }
+    .dev-panel-toggle svg { width: 12px; height: 12px; transition: transform 0.2s; }
+    .dev-panel-toggle.open svg { transform: rotate(180deg); }
+    .params-panel {
+      display: none;
+      padding: 4px 16px 12px;
+      max-height: 150px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(169,217,245,0.1) transparent;
+    }
+    .params-panel.open { display: block; }
+    .params-title { display: none; } /* hidden — toggle button serves as title */
+    .param-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .param-name {
+      font-size: 9px;
+      color: var(--text-muted);
+      width: 80px;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+    .param-bar-track {
+      flex: 1;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.05);
+      overflow: hidden;
+    }
+    .param-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--ice-500), var(--ice-400));
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .param-value {
+      font-size: 9px;
+      color: var(--text-muted);
+      width: 26px;
+      text-align: right;
+      font-family: var(--font-mono);
+    }
+
+    /* ===== CONNECTION STATUS ===== */
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background 0.3s ease;
+      flex-shrink: 0;
+    }
+    .status-dot.connected    { background: var(--green-400); }
+    .status-dot.disconnected { background: var(--red-400); }
+    .status-dot.connecting   { background: var(--yellow-400); animation: dotPulse 1s ease-in-out infinite; }
+
+    /* ===== RIGHT PANEL — CHAT ===== */
+    .panel-chat {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--bg-base);
+    }
+
+    /* Chat Header */
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      height: 60px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(16,20,28,0.85);
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+    .chat-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .chat-header-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .chat-header-left h1 {
+      font-family: var(--font-brand);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.3px;
+    }
+    /* Remove gradient text on h1 */
+    .chat-header-left p {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .header-actions { display: flex; gap: 4px; align-items: center; }
+    .btn-icon {
+      width: 34px; height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: none;
+      color: var(--text-muted);
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .btn-icon svg { width: 15px; height: 15px; stroke-width: 1.8; }
+    .btn-icon:hover {
+      background: rgba(255,255,255,0.05);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
+    .btn-icon.active {
+      background: rgba(169,217,245,0.08);
+      border-color: rgba(169,217,245,0.3);
+      color: var(--ice-400);
+    }
+    .btn-icon.ao-active {
+      background: rgba(169,217,245,0.06);
+      border-color: rgba(169,217,245,0.2);
+      color: var(--ice-400);
+    }
+    .header-divider {
+      width: 1px; height: 20px;
+      background: var(--border);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* Live state dot in header */
+    .live-state-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--ice-500);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .live-state-dot.speaking { background: var(--green-400); animation: dotPulse 0.8s ease-in-out infinite; }
+    .live-state-dot.thinking { background: var(--yellow-400); animation: dotPulse 1.2s ease-in-out infinite; }
+    .live-state-dot.idle { background: var(--ice-500); opacity: 0.5; }
+
+    /* ===== MESSAGES AREA ===== */
+    .messages-area {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+      user-select: text;
+    }
+    .messages-area::-webkit-scrollbar { width: 3px; }
+    .messages-area::-webkit-scrollbar-track { background: transparent; }
+    .messages-area::-webkit-scrollbar-thumb {
+      background: rgba(169,217,245,0.15);
+      border-radius: 2px;
+    }
+
+    /* Messages */
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 78%;
+      animation: messageIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes messageIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .message-user { align-self: flex-end; flex-direction: row-reverse; }
+    .message-naira { align-self: flex-start; }
+
+    .msg-avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      border: 1px solid var(--border);
+    }
+    .msg-avatar-naira {
+      background: linear-gradient(135deg, rgba(119,189,231,0.2), rgba(169,217,245,0.1));
+      border-color: var(--border-accent);
+    }
+    .msg-avatar-user {
+      background: rgba(169,217,245,0.06);
+      border-color: rgba(169,217,245,0.2);
+      color: var(--ice-400);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-brand);
+    }
+
+    .msg-content { display: flex; flex-direction: column; gap: 4px; }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: var(--radius-lg);
+      font-size: 14px;
+      line-height: 1.65;
+      position: relative;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg-bubble-naira {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-top-left-radius: 4px;
+      color: var(--text-primary);
+    }
+    .msg-bubble-user {
+      background: rgba(169,217,245,0.1);
+      border: 1px solid rgba(169,217,245,0.18);
+      border-top-right-radius: 4px;
+      color: var(--text-primary);
+    }
+
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .message-user .msg-meta { justify-content: flex-end; }
+
+    /* Emotion tag — compact, no pill spam */
+    .msg-emotion-tag {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      text-transform: lowercase;
+      font-family: var(--font-mono);
+    }
+    .tag-neutral   { background: rgba(169,217,245,0.08); color: var(--ice-400); }
+    .tag-playful   { background: rgba(184,169,245,0.08); color: #B8A9F5; }
+    .tag-smug      { background: rgba(233,180,189,0.1);  color: var(--blush); }
+    .tag-caring    { background: rgba(110,231,183,0.08); color: var(--green-400); }
+    .tag-pouty     { background: rgba(253,230,138,0.08); color: var(--yellow-400); }
+    .tag-excited   { background: rgba(94,234,212,0.08);  color: var(--teal-400); }
+    .tag-flustered { background: rgba(252,165,165,0.08); color: var(--red-400); }
+
+    /* Proactive message */
+    .msg-proactive {
+      animation: slideInProactive 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes slideInProactive {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .proactive-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 8px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      text-transform: lowercase;
+      font-family: var(--font-mono);
+      background: rgba(169,217,245,0.08);
+      color: var(--ice-500);
+      border: 1px solid rgba(169,217,245,0.15);
+    }
+    .vision-badge {
+      background: rgba(184,169,245,0.08);
+      color: #B8A9F5;
+      border-color: rgba(184,169,245,0.18);
+    }
+
+    /* ===== INNER STATE BAR (in header) ===== */
+    #inner-state-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    #inner-state-bar .mood-emoji { font-size: 11px; }
+    #inner-state-bar .pill-track { width: 32px; }
+
+    /* ===== WEBCAM PiP ===== */
+    #webcam-container {
+      position: fixed;
+      bottom: 90px;
+      right: 12px;
+      width: 160px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-base);
+      border: 1px solid var(--border-accent);
+      box-shadow: var(--shadow-md);
+      z-index: 100;
+      transition: all 0.3s ease;
+    }
+    #webcam-container:hover { width: 220px; }
+    #webcam-preview {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16/9;
+      object-fit: cover;
+      display: block;
+    }
+    .webcam-overlay {
+      position: absolute;
+      top: 5px; left: 6px; right: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .webcam-live-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--red-400);
+      animation: dotPulse 1.2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+    .webcam-label {
+      font-size: 8px;
+      color: rgba(252,165,165,0.8);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+    .webcam-close {
+      margin-left: auto;
+      background: rgba(0,0,0,0.5);
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 10px;
+      border-radius: 50%;
+      width: 14px; height: 14px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+    }
+    .webcam-close:hover { background: rgba(252,165,165,0.3); }
+    #btn-webcam.active {
+      color: var(--red-400);
+      background: rgba(252,165,165,0.08);
+    }
+
+    /* ===== THINKING INDICATOR ===== */
+    .thinking-bubble {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-lg);
+      border-top-left-radius: 4px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .typing-dots { display: flex; gap: 3px; align-items: center; }
+    .typing-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--ice-500);
+      animation: typingBounce 1.2s ease-in-out infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+      30%            { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* System messages */
+    .msg-system {
+      align-self: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+    }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      opacity: 0.55;
+      padding: 40px;
+    }
+    .empty-state-icon { font-size: 40px; line-height: 1; }
+    .empty-state h2 {
+      font-family: var(--font-brand);
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.3px;
+    }
+    .empty-state p {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 280px;
+      line-height: 1.6;
+    }
+
+    /* ===== INPUT AREA ===== */
+    .input-area {
+      padding: 12px 20px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(16,20,28,0.9);
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+
+    .input-wrapper {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 12px;
+      transition: border-color 0.2s ease;
+    }
+    .input-wrapper:focus-within {
+      border-color: rgba(169,217,245,0.3);
+    }
+
+    #message-input {
+      flex: 1;
+      resize: none;
+      background: none;
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.6;
+      max-height: 120px;
+      min-height: 22px;
+      overflow-y: auto;
+      user-select: text;
+    }
+    #message-input::placeholder { color: var(--text-muted); }
+
+    /* Send button — ice accent, not purple */
+    .btn-send {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: var(--ice-500);
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .btn-send svg { width: 15px; height: 15px; stroke-width: 2.2; }
+    .btn-send:hover { background: var(--ice-400); transform: scale(1.05); }
+    .btn-send:active { transform: scale(0.95); }
+    .btn-send:disabled { opacity: 0.3; transform: none; cursor: not-allowed; }
+
+    /* Input action buttons */
+    .input-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .btn-action {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: none;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .btn-action svg { width: 15px; height: 15px; stroke-width: 1.8; }
+    .btn-action:hover {
+      background: rgba(255,255,255,0.05);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
+    .btn-action:active { transform: scale(0.92); }
+    .btn-action.recording {
+      background: rgba(252,165,165,0.1);
+      border-color: rgba(252,165,165,0.3);
+      color: var(--red-400);
+      animation: pulse-mic 0.9s ease-in-out infinite;
+    }
+
+    /* Legacy mic button compat */
+    .btn-mic {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: none;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .btn-mic svg { width: 15px; height: 15px; stroke-width: 1.8; }
+    .btn-mic:hover {
+      background: rgba(255,255,255,0.05);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
+    .btn-mic:active { transform: scale(0.92); }
+    .btn-mic:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-mic.recording {
+      background: rgba(252,165,165,0.1);
+      border-color: rgba(252,165,165,0.3);
+      color: var(--red-400);
+      animation: pulse-mic 0.9s ease-in-out infinite;
+    }
+    @keyframes pulse-mic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(252,165,165,0.4); }
+      50%       { box-shadow: 0 0 0 6px rgba(252,165,165,0); }
+    }
+    .voice-indicator {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; color: var(--red-400); font-weight: 500;
+      animation: blink-rec 1s ease-in-out infinite;
+    }
+    @keyframes blink-rec { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Always-on indicator */
+    .always-on-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 14px;
+      margin: 0 0 8px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      font-weight: 500;
+      transition: all 0.4s ease;
+      font-family: var(--font-mono);
+    }
+    .always-on-indicator.idle {
+      background: rgba(169,217,245,0.05);
+      border: 1px solid rgba(169,217,245,0.15);
+      color: var(--ice-500);
+      animation: breathe-idle 3s ease-in-out infinite;
+    }
+    .always-on-indicator.listening {
+      background: rgba(110,231,183,0.07);
+      border: 1px solid rgba(110,231,183,0.2);
+      color: var(--green-400);
+      animation: breathe-listen 0.9s ease-in-out infinite;
+    }
+    @keyframes breathe-idle   { 0%,100%{opacity:.6} 50%{opacity:1} }
+    @keyframes breathe-listen { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 10px rgba(110,231,183,.15)} }
+
+    .input-hint {
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      letter-spacing: 0.2px;
+    }
+
+    /* ===== QUICK PROMPTS ===== */
+    .quick-prompts {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .quick-prompts::-webkit-scrollbar { display: none; }
+    .quick-btn {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 400;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .quick-btn svg { width: 11px; height: 11px; stroke-width: 2; flex-shrink: 0; }
+    .quick-btn:hover {
+      border-color: rgba(169,217,245,0.25);
+      color: var(--ice-400);
+      background: rgba(169,217,245,0.06);
+    }
+
+    /* ===== TOAST ===== */
+    .toast-container {
+      position: fixed;
+      top: 70px; right: 16px;   /* below header (header is 60px) */
+      display: flex; flex-direction: column; gap: 6px;
+      z-index: 1000;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(16,20,28,0.95);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      font-size: 12px;
+      max-width: 260px;
+      animation: toastIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04);
+      color: var(--text-secondary);
+      pointer-events: auto;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .toast-error  { border-color: rgba(252,165,165,0.35); color: var(--red-400); }
+    .toast-success{ border-color: rgba(110,231,183,0.35); color: var(--green-400); }
+    .toast-info   { border-color: rgba(169,217,245,0.3);  color: var(--ice-400); }
+
+    /* ===== AUDIO PLAYER ===== */
+    .audio-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(169,217,245,0.05);
+      border: 1px solid rgba(169,217,245,0.15);
+      margin-top: 5px;
+      max-width: 240px;
+    }
+    .audio-play-btn {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: var(--ice-500);
+      color: white;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s ease;
+    }
+    .audio-play-btn svg { width: 10px; height: 10px; stroke-width: 2; }
+    .audio-play-btn:hover { transform: scale(1.1); }
+    .audio-waveform {
+      flex: 1;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .wave-bar {
+      width: 2px;
+      border-radius: 2px;
+      background: var(--ice-400);
+      transition: height 0.1s ease;
+    }
+    .wave-bar.playing {
+      animation: waveAnim 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes waveAnim {
+      from { height: 3px; opacity: 0.35; }
+      to   { height: 13px; opacity: 0.9; }
+    }
+    .wave-bar:nth-child(odd)  { animation-delay: 0.1s; }
+    .wave-bar:nth-child(even) { animation-delay: 0.3s; }
+    .audio-label {
+      font-size: 9px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      font-family: var(--font-mono);
+    }
+    .audio-muted { opacity: 0.35; }
+
+    /* ===== ANIMATION — @keyframes only, no auto-looping on static elements ===== */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.5; }
+    }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+      .app { grid-template-columns: 1fr; }
+      .panel-avatar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Background orbs -->
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<div class="app">
+
+  <!-- ===== LEFT PANEL: AVATAR ===== -->
+  <aside class="panel-avatar">
+    <!-- Brand -->
+    <div class="brand">
+      <div class="brand-mark">N</div>
+      <div class="brand-text">
+        <div class="brand-logo">NAIRA</div>
+        <div class="brand-subtitle">AI Companion</div>
+      </div>
+    </div>
+
+    <!-- Avatar -->
+    <div class="avatar-container">
+      <div class="avatar-frame" id="live2d-frame">
+        <div class="avatar-ring"></div>
+        <!-- Live2D canvas container - emoji fallback jika model gagal load -->
+        <canvas id="live2d-canvas"></canvas>
+        <div class="avatar-img" id="avatar-display" style="display:none">🌸</div>
+      </div>
+
+      <!-- Emotion Badge -->
+      <div class="emotion-badge emotion-neutral" id="emotion-badge">
+        <div class="emotion-dot"></div>
+        <span class="emotion-label" id="emotion-label">neutral</span>
+      </div>
+    </div>
+
+    <!-- Inner State (moved here from old position) -->
+    <div class="inner-state-section">
+      <div id="inner-state-bar-left" class="inner-state-bar" title="NAIRA inner state">
+        <span id="mood-emoji-left" class="mood-emoji">😐</span>
+        <div class="state-pills">
+          <div class="state-pill" title="Energy">
+            <span class="pill-label">⚡</span>
+            <div class="pill-track"><div id="energy-bar-left" class="pill-fill energy-fill" style="width:70%"></div></div>
+          </div>
+          <div class="state-pill" title="Mood">
+            <span class="pill-label">💬</span>
+            <div class="pill-track"><div id="social-bar-left" class="pill-fill social-fill" style="width:70%"></div></div>
+          </div>
+        </div>
+        <span id="behavior-badge-left" class="behavior-badge">observing</span>
+      </div>
+    </div>
+
+    <!-- Dev Panel: Live2D params (collapsible) -->
+    <div class="dev-panel">
+      <button class="dev-panel-toggle" id="dev-panel-toggle" onclick="toggleDevPanel()" title="Live2D parameters debug">
+        <span>Live2D</span>
+        <i data-lucide="chevron-down"></i>
+      </button>
+      <div class="params-panel" id="params-panel">
+          <div class="param-row">
+            <div class="param-name">EyeOpen L</div>
+            <div class="param-bar-track"><div class="param-bar-fill" id="param-EyeLOpen" style="width:100%"></div></div>
+            <div class="param-value" id="val-EyeLOpen">1.0</div>
+          </div>
+          <div class="param-row">
+            <div class="param-name">EyeOpen R</div>
+            <div class="param-bar-track"><div class="param-bar-fill" id="param-EyeROpen" style="width:100%"></div></div>
+            <div class="param-value" id="val-EyeROpen">1.0</div>
+          </div>
+          <div class="param-row">
+            <div class="param-name">MouthForm</div>
+            <div class="param-bar-track"><div class="param-bar-fill" id="param-MouthForm" style="width:0%"></div></div>
+            <div class="param-value" id="val-MouthForm">0.0</div>
+          </div>
+          <div class="param-row">
+            <div class="param-name">BrowL Y</div>
+            <div class="param-bar-track"><div class="param-bar-fill" id="param-BrowLY" style="width:50%"></div></div>
+            <div class="param-value" id="val-BrowLY">0.0</div>
+          </div>
+          <div class="param-row">
+            <div class="param-name">BrowR Y</div>
+            <div class="param-bar-track"><div class="param-bar-fill" id="param-BrowRY" style="width:50%"></div></div>
+            <div class="param-value" id="val-BrowRY">0.0</div>
+          </div>
+          <div class="param-row">
+            <div class="param-name">Cheek</div>
+            <div class="param-bar-track"><div class="param-bar-fill" id="param-Cheek" style="width:0%"></div></div>
+            <div class="param-value" id="val-Cheek">0.0</div>
+          </div>
+        </div><!-- /params-panel -->
+      </div><!-- /dev-panel -->
+
+    <!-- Connection Status -->
+
+    <div class="connection-status">
+      <div class="status-dot disconnected" id="status-dot"></div>
+      <span id="status-text">Disconnected</span>
+    </div>
+  </aside>
+
+  <!-- ===== RIGHT PANEL: CHAT ===== -->
+  <main class="panel-chat">
+    <!-- Header -->
+    <header class="chat-header">
+      <div class="chat-header-left">
+        <div class="chat-header-title-row">
+          <div class="live-state-dot idle" id="live-state-dot"></div>
+          <h1>NAIRA</h1>
+        </div>
+        <p id="header-status">Menghubungkan ke server...</p>
+        <!-- Inner State (compact) in header -->
+        <div id="inner-state-bar" class="inner-state-bar" title="NAIRA inner state" style="display:none">
+          <span id="mood-emoji" class="mood-emoji">😐</span>
+          <div class="state-pills">
+            <div class="state-pill" title="Energy">
+              <span class="pill-label">⚡</span>
+              <div class="pill-track"><div id="energy-bar" class="pill-fill energy-fill" style="width:70%"></div></div>
+            </div>
+            <div class="state-pill" title="Mood">
+              <span class="pill-label">💬</span>
+              <div class="pill-track"><div id="social-bar" class="pill-fill social-fill" style="width:70%"></div></div>
+            </div>
+          </div>
+          <span id="behavior-badge" class="behavior-badge">observing</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-icon" title="Toggle Suara" id="btn-audio" onclick="toggleAudio()"><i data-lucide="volume-2"></i></button>
+        <button class="btn-icon" title="VTube Studio" id="btn-vts" onclick="connectVTS()"><i data-lucide="monitor"></i></button>
+        <button class="btn-icon" title="Toggle Idle Animation" id="btn-idle" onclick="toggleIdle()"><i data-lucide="wind"></i></button>
+        <button class="btn-icon" title="Mode selalu dengerin" id="btn-always-on" onclick="toggleAlwaysOn()"><i data-lucide="radio"></i></button>
+        <div class="header-divider"></div>
+        <button class="btn-icon" title="Clear Chat" id="btn-clear" onclick="clearHistory()"><i data-lucide="trash-2"></i></button>
+        <button class="btn-icon" title="Backup Memory" onclick="exportMemory()"><i data-lucide="download"></i></button>
+        <button class="btn-icon" title="Lihat Memory" onclick="viewMemory()"><i data-lucide="brain"></i></button>
+        <button class="btn-icon" title="Reconnect" onclick="connect()"><i data-lucide="refresh-cw"></i></button>
+      </div>
+    </header>
+
+    <!-- Messages -->
+    <div class="messages-area" id="messages-area">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-state-icon">🌸</div>
+        <h2>Halo! Gw NAIRA~</h2>
+        <p>Ketik pesan di bawah, atau aktifkan 🫧 dan ucapkan <strong>"Naira..."</strong> untuk mulai ngobrol hands-free!</p>
+      </div>
+    </div>
+
+    <!-- Always-On Indicator -->
+    <div id="always-on-indicator" class="always-on-indicator" style="display:none"></div>
+
+    <!-- Input Area -->
+    <div class="input-area">
+      <!-- Quick prompts -->
+      <div class="quick-prompts">
+        <button class="quick-btn" onclick="sendQuick('halo NAIRA!')"><i data-lucide="hand"></i> Halo!</button>
+        <button class="quick-btn" onclick="sendQuick('gw laper tapi males masak')"><i data-lucide="utensils"></i> Laper</button>
+        <button class="quick-btn" onclick="sendQuick('roast gw dong')"><i data-lucide="flame"></i> Roast gw</button>
+        <button class="quick-btn" onclick="sendQuick('gw lagi sedih banget hari ini')"><i data-lucide="heart"></i> Curhat</button>
+        <button class="quick-btn" onclick="sendQuick('lo pinter juga ya buat AI')"><i data-lucide="sparkles"></i> Pujian</button>
+        <button class="quick-btn" onclick="sendQuick('cerita sesuatu yang lucu dong')"><i data-lucide="laugh"></i> Lucu</button>
+      </div>
+
+      <div class="input-wrapper">
+        <textarea
+          id="message-input"
+          placeholder="Ketik pesan ke NAIRA..."
+          rows="1"
+          maxlength="1000"
+        ></textarea>
+        <div class="input-actions">
+          <button class="btn-action" id="btn-mic" onclick="toggleRecording()" title="Rekam suara">
+            <i data-lucide="mic"></i>
+          </button>
+          <button class="btn-action" id="btn-screenshot" onclick="takeScreenshot()" title="Screenshot layar">
+            <i data-lucide="monitor"></i>
+          </button>
+          <!-- Webcam button (Phase 11) -->
+          <button class="btn-action" id="btn-webcam" onclick="toggleWebcam()" title="Kamera — NAIRA bisa lihat lo">
+            <i data-lucide="camera"></i>
+          </button>
+          <button class="btn-send" id="btn-send" onclick="sendMessage()" title="Kirim (Enter)">
+            <i data-lucide="send"></i>
+          </button>
+        </div>
+      </div>
+      <div class="input-hint" id="input-hint">Enter kirim &nbsp;·&nbsp; Shift+Enter baris baru &nbsp;·&nbsp; <i data-lucide="mic" style="width:11px;height:11px;display:inline"></i> suara &nbsp;·&nbsp; <i data-lucide="camera" style="width:11px;height:11px;display:inline"></i> kamera NAIRA</div>
+    </div>
+  </main>
+
+  <!-- Webcam Preview (Phase 11) — PiP pojok kanan bawah -->
+  <div id="webcam-container" style="display:none">
+    <video id="webcam-preview" autoplay playsinline muted></video>
+    <div class="webcam-overlay">
+      <span class="webcam-live-dot"></span>
+      <span class="webcam-label">LIVE 📷</span>
+      <button class="webcam-close" onclick="toggleWebcam()" title="Matikan kamera">×</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ===================== WEBSOCKET CLIENT ===================== */
+
+// Dynamic URL -- ikuti host/port dari mana halaman dibuka
+const _HOST    = window.location.host || 'localhost:8000';
+const _PROTO   = window.location.protocol === 'https:' ? 'wss' : 'ws';
+const WS_URL   = `${_PROTO}://${_HOST}/api/ws/chat`;
+const API_BASE = `http://${_HOST}/api`;
+
+let ws = null;           window.ws = null;  // expose untuk cross-script access (VTS mouse IIFE)
+let isConnected = false;
+let isWaiting   = false;
+let thinkingEl  = null;
+let currentAudio = null;
+let audioEnabled = true; // audio on by default
+
+// Emotion → avatar emoji mapping
+const EMOTION_AVATAR = {
+  neutral:   '😊',
+  playful:   '😏',
+  smug:      '😏',
+  caring:    '🥺',
+  pouty:     '😤',
+  excited:   '🤩',
+  flustered: '😳',
+};
+
+const EMOTION_COLORS = {
+  neutral:   '#A9D9F5',  /* ice-400 */
+  playful:   '#B8A9F5',  /* soft lavender */
+  smug:      '#E9B4BD',  /* blush */
+  caring:    '#6EE7B7',  /* teal-green */
+  pouty:     '#FDE68A',  /* warm yellow */
+  excited:   '#5EEAD4',  /* teal */
+  flustered: '#FCA5A5',  /* soft red */
+};
+
+/* ===================== CONNECTION ===================== */
+
+function connect() {
+  if (ws) {
+    ws.close();
+    ws = null;
+  }
+  setStatus('connecting', 'Menghubungkan...');
+
+  try {
+    ws = new WebSocket(WS_URL);
+    window.ws = ws;  // sync ke window untuk cross-script access
+
+    ws.onopen = () => {
+      isConnected = true;
+      setStatus('connected', 'Terhubung ke NAIRA');
+      updateHeaderStatus('NAIRA siap ngobrol.');
+      showToast('Terhubung ke server NAIRA!', 'success');
+      document.getElementById('btn-send').disabled = false;
+      loadChatHistory();
+      fetchIdleStatus();
+      resetIdleTimer(); // Mulai idle timer Neuro-sama style
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        handleServerMessage(msg);
+      } catch (e) {
+        console.error('Invalid message:', event.data, e);
+      }
+    };
+
+    ws.onclose = () => {
+      isConnected = false;
+      isWaiting = false;
+      setStatus('disconnected', 'Disconnected');
+      updateHeaderStatus('Koneksi terputus. Klik 🔄 untuk reconnect.');
+      document.getElementById('btn-send').disabled = true;
+      removeThinking();
+    };
+
+    ws.onerror = (err) => {
+      console.error('WebSocket error:', err);
+      setStatus('disconnected', 'Error koneksi');
+      showToast('Gagal konek ke server. Pastikan backend sudah jalan!', 'error');
+    };
+
+  } catch (err) {
+    setStatus('disconnected', 'Gagal connect');
+    showToast('Server tidak bisa dijangkau di localhost:8000', 'error');
+  }
+}
+
+function handleServerMessage(msg) {
+  // Untuk 'thinking', jangan reset isWaiting — masih nunggu 'speak'
+  // Untuk 'speak' dari perception/vision, jangan hapus thinking bubble atau reset isWaiting
+  // — user masih nunggu response asli dari pesannya sendiri
+  const isProactiveSpeak = msg.type === 'speak' &&
+    (msg.payload?.source === 'perception' || msg.payload?.source === 'vision');
+
+  if (msg.type !== 'thinking' && !isProactiveSpeak) {
+    removeThinking();
+    isWaiting = false;
+    enableInput();
+  }
+
+  switch (msg.type) {
+    case 'thinking':
+      addThinkingIndicator();
+      setLiveStateDot('thinking');
+      break;
+
+    case 'speak': {
+      const { text, emotion, emotion_params, processing_time_ms, audio_url, source } = msg.payload;
+      const isProactive = source === 'perception' || source === 'vision';
+      addNairaMessage(text, emotion, emotion_params, processing_time_ms, audio_url, false, isProactive, source);
+      updateEmotionDisplay(emotion, emotion_params);
+      setLiveStateDot('speaking');
+      // Reset dot after estimated speech duration
+      setTimeout(() => setLiveStateDot('idle'), 4000);
+      // Reset idle timer karena NAIRA baru aja ngomong
+      if (isProactive) resetIdleTimer();
+      break;
+    }
+
+    case 'error':
+      const errMsg = msg.payload?.message || 'Unknown error';
+      showToast(errMsg, 'error');
+      if (errMsg.toLowerCase().includes('api') || errMsg.toLowerCase().includes('key')) {
+        addSystemMessage('⚠️ Cek LLM_API_KEY di file .env kamu!');
+      } else {
+        addSystemMessage('⚠️ ' + errMsg);
+      }
+      break;
+
+    case 'voice_transcribed': {
+      // Update bubble user yang menampilkan [Pesan suara] jadi teks asli
+      const lastUser = document.querySelector('.message-user:last-child .msg-bubble');
+      if (lastUser) lastUser.innerHTML = `🎤 <em>"${escapeHtml(msg.payload.text)}"</em>`;
+      break;
+    }
+
+    case 'pong':
+      // heartbeat ok
+      break;
+
+    case 'system_mouse': {
+      // System-wide mouse position dari backend (win32api)
+      const { dx: sdx, dy: sdy } = msg.payload || {};
+      if (typeof sdx === 'number' && typeof sdy === 'number') {
+        // Skala: backend dx,dy -0.5..0.5 → convert ke -1..1
+        if (window._applyMouseToLive2D) {
+          window._applyMouseToLive2D(sdx * 2, sdy * 2);
+        }
+        // Debug: log setiap 100 pesan
+        window._sysmouseCount = (window._sysmouseCount || 0) + 1;
+        if (window._sysmouseCount <= 3 || window._sysmouseCount % 100 === 0) {
+          console.log(`[SysMouse] #${window._sysmouseCount} dx=${sdx.toFixed(3)} dy=${sdy.toFixed(3)} | fn=${!!window._applyMouseToLive2D}`);
+        }
+      }
+      break;
+    }
+  }
+}
+
+/* ===================== SEND MESSAGE ===================== */
+
+function sendMessage() {
+  const input = document.getElementById('message-input');
+  const text = input.value.trim();
+  if (!text || !isConnected || isWaiting) return;
+
+  // Clear input
+  input.value = '';
+  autoResizeTextarea(input);
+
+  // ── Jika kamera aktif → kirim dengan frame kamera ──────────────────
+  if (_webcamActive) {
+    sendWithCamera(text);
+    return;
+  }
+
+  // Hide empty state
+  document.getElementById('empty-state')?.remove();
+
+  // Add user bubble
+  addUserMessage(text);
+
+  // Send via WebSocket
+  const payload = {
+    type: 'user_input',
+    payload: {
+      input_mode: 'text',
+      text: text,
+      audio_base64: null,
+    }
+  };
+  ws.send(JSON.stringify(payload));
+
+  isWaiting = true;
+  disableInput();
+  scrollToBottom();
+}
+
+function sendQuick(text) {
+  const input = document.getElementById('message-input');
+  input.value = text;
+  sendMessage();
+}
+
+/* ===================== VOICE RECORDING ===================== */
+
+let _mediaRecorder = null;
+let _audioChunks   = [];
+let _isRecording   = false;
+
+async function toggleRecording() {
+  if (_isRecording) {
+    stopRecording();
+  } else {
+    await startRecording();
+  }
+}
+
+async function startRecording() {
+  if (!isConnected) { showToast('Hubungkan ke server dulu!', 'error'); return; }
+  if (isWaiting)    { showToast('Tunggu NAIRA selesai dulu!', 'error'); return; }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    _audioChunks  = [];
+
+    // Pilih format yang didukung browser
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+
+    _mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+    _mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) _audioChunks.push(e.data); };
+
+    _mediaRecorder.onstop = async () => {
+      const finalMime = _mediaRecorder.mimeType || 'audio/webm';
+      const audioBlob = new Blob(_audioChunks, { type: finalMime });
+      stream.getTracks().forEach(t => t.stop());
+
+      // Kirim ke /api/stt untuk transkripsi
+      try {
+        showToast('Mentranskrip suara...', 'info');
+        document.getElementById('input-hint').innerHTML =
+          '<span class="voice-indicator">🔄 Mentranskrip suara...</span>';
+
+        const formData = new FormData();
+        formData.append('file', audioBlob, 'recording.webm');
+        const resp = await fetch(`${API_BASE}/stt`, { method: 'POST', body: formData });
+        const data = await resp.json();
+
+        if (data.status === 'ok' && data.text) {
+          // Tampilkan teks di input box — user bisa edit/konfirmasi sebelum kirim
+          const inp = document.getElementById('message-input');
+          inp.value = data.text;
+          inp.focus();
+          showToast(`Transkripsi: "${data.text}"`, 'success');
+          document.getElementById('input-hint').innerHTML =
+            '✅ Transkripsi selesai! Enter untuk kirim atau edit dulu.';
+        } else {
+          showToast('Tidak ada suara terdeteksi, coba lagi.', 'error');
+          document.getElementById('input-hint').innerHTML =
+            'Enter kirim · Shift+Enter baris baru · 🎤 suara · 📸 reaksi layar';
+        }
+      } catch (sttErr) {
+        console.error('STT error:', sttErr);
+        // Fallback ke WebSocket voice jika STT REST gagal
+        const b64 = await blobToBase64(audioBlob);
+        sendVoice(b64, 'webm');
+      }
+    };
+
+    _mediaRecorder.start(250);  // collect chunks tiap 250ms
+    _isRecording = true;
+
+    const btn = document.getElementById('btn-mic');
+    btn.classList.add('recording');
+    btn.title = 'Klik untuk stop';
+    btn.innerHTML = '<i data-lucide="square"></i>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    document.getElementById('input-hint').innerHTML =
+      '<span class="voice-indicator">&#9646; Merekam... klik untuk stop</span>';
+
+  } catch (err) {
+    console.error('Mic error:', err);
+    showToast('Tidak bisa akses mikrofon. Izinkan di browser!', 'error');
+  }
+}
+
+function stopRecording() {
+  if (_mediaRecorder && _mediaRecorder.state !== 'inactive') _mediaRecorder.stop();
+  _isRecording = false;
+
+  const btn = document.getElementById('btn-mic');
+  btn.classList.remove('recording');
+  btn.title = 'Rekam suara';
+  btn.innerHTML = '<i data-lucide="mic"></i>';
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+
+  document.getElementById('input-hint').innerHTML =
+    'Enter kirim &nbsp;&middot;&nbsp; Shift+Enter baris baru';
+}
+
+// ===================== SCREENSHOT REACTION =====================
+async function takeScreenshot() {
+  if (!isConnected) { showToast('Hubungkan ke server dulu!', 'error'); return; }
+  if (isWaiting)    { showToast('Tunggu NAIRA selesai dulu!', 'error'); return; }
+
+  showToast('Mengambil screenshot layar...', 'info');
+
+  try {
+    // Capture screen via getDisplayMedia
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    const track  = stream.getVideoTracks()[0];
+    const imgCapture = new ImageCapture(track);
+    const bitmap = await imgCapture.grabFrame();
+
+    // Gambar ke canvas lalu convert ke blob
+    const canvas = document.createElement('canvas');
+    canvas.width  = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    stream.getTracks().forEach(t => t.stop());
+
+    canvas.toBlob(async (blob) => {
+      try {
+        const formData = new FormData();
+        formData.append('file', blob, 'screenshot.png');
+
+        disableInput();
+        isWaiting = true;
+        document.getElementById('empty-state')?.remove();
+        addUserMessage('[Screenshot layar 📸 — meminta reaksi NAIRA]');
+        showToast('NAIRA lagi lihat layar lo...', 'info');
+
+        const resp = await fetch(`${API_BASE}/naira/react-screen`, { method: 'POST', body: formData });
+        const data = await resp.json();
+
+        if (data.status === 'ok') {
+          addNairaMessage(data.reply, data.emotion, {}, 0, data.audio_url, false, false);
+        } else {
+          showToast('Gagal dapat reaksi NAIRA', 'error');
+        }
+      } catch (e) {
+        showToast('Error saat kirim screenshot', 'error');
+        console.error(e);
+      } finally {
+        enableInput();
+        isWaiting = false;
+        scrollToBottom();
+      }
+    }, 'image/png');
+  } catch (err) {
+    if (err.name !== 'NotAllowedError') {
+      showToast('Gagal ambil screenshot: ' + err.message, 'error');
+    }
+    console.warn('Screenshot cancelled or error:', err);
+  }
+}
+
+// ===================== PHASE 11: WEBCAM VISION =====================
+let _webcamStream = null;
+let _webcamActive = false;
+
+async function toggleWebcam() {
+  if (_webcamActive) {
+    stopWebcam();
+  } else {
+    try {
+      _webcamStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' },
+        audio: false,
+      });
+      const video = document.getElementById('webcam-preview');
+      video.srcObject = _webcamStream;
+      document.getElementById('webcam-container').style.display = 'block';
+      document.getElementById('btn-webcam').classList.add('active');
+      _webcamActive = true;
+      showToast('📷 Kamera aktif — NAIRA bisa lihat lo sekarang!', 'info');
+      document.getElementById('btn-send').title = 'Kirim + foto kamera 📸';
+    } catch (err) {
+      if (err.name === 'NotAllowedError') {
+        showToast('Izin kamera ditolak. Cek setting browser.', 'error');
+      } else {
+        showToast('Gagal buka kamera: ' + err.message, 'error');
+      }
+    }
+  }
+}
+
+function stopWebcam() {
+  if (_webcamStream) { _webcamStream.getTracks().forEach(t => t.stop()); _webcamStream = null; }
+  const video = document.getElementById('webcam-preview');
+  if (video) video.srcObject = null;
+  document.getElementById('webcam-container').style.display = 'none';
+  document.getElementById('btn-webcam')?.classList.remove('active');
+  document.getElementById('btn-send').title = 'Kirim (Enter)';
+  _webcamActive = false;
+}
+
+function captureWebcamFrame(quality = 0.80) {
+  const video = document.getElementById('webcam-preview');
+  if (!video || !_webcamActive) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width  = video.videoWidth  || 640;
+  canvas.height = video.videoHeight || 360;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  return canvas.toDataURL('image/jpeg', quality).split(',')[1] || null;
+}
+
+async function sendWithCamera(question) {
+  const frame = captureWebcamFrame();
+  if (!frame) return false;
+  disableInput(); isWaiting = true;
+  document.getElementById('empty-state')?.remove();
+  addUserMessage(`📷 ${question}`);
+  addThinkingIndicator();
+  try {
+    const resp = await fetch(`${API_BASE}/vision/camera`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_b64: frame, question }),
+    });
+    const data = await resp.json();
+    removeThinking();
+    if (data.reply) {
+      addNairaMessage(data.reply, data.emotion || 'playful', {}, data.processing_time_ms || 0, data.audio_url, false, true, 'camera');
+      if (data.audio_url && audioEnabled) setTimeout(() => playAudio(data.audio_url, `cam-${Date.now()}`), 300);
+    } else {
+      showToast('NAIRA nggak bisa lihat apa-apa 😅', 'error');
+    }
+    return true;
+  } catch (e) {
+    removeThinking();
+    showToast('Error kamera: ' + e.message, 'error');
+    return false;
+  } finally { enableInput(); isWaiting = false; scrollToBottom(); }
+}
+
+// ===================== NEURO-SAMA: IDLE TIMER =====================
+// NAIRA akan nyeletuk sendiri kalau user diam >12 menit
+let _idleTimer      = null;
+let _lastActivity   = Date.now();
+const IDLE_DELAY_MS      = 12 * 60 * 1000; // 12 menit sebelum nyeletuk pertama
+const IDLE_REPEAT_MS     = 15 * 60 * 1000; // 15 menit untuk nyeletuk berikutnya
+
+function resetIdleTimer() {
+  _lastActivity = Date.now();
+  clearTimeout(_idleTimer);
+  if (isConnected) {
+    _idleTimer = setTimeout(triggerIdleThought, IDLE_DELAY_MS);
+  }
+}
+
+async function triggerIdleThought() {
+  if (isWaiting || !isConnected) return;
+
+  try {
+    const resp = await fetch(`${API_BASE}/naira/idle`, { method: 'POST' });
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      addNairaMessage(data.reply, data.emotion, {}, 0, data.audio_url, false, false);
+      showToast('NAIRA nyeletuk! 💬', 'info');
+      scrollToBottom();
+    }
+  } catch (e) {
+    console.warn('[Idle] Gagal trigger idle thought:', e);
+  }
+
+  // Reset timer untuk idle berikutnya — lebih lama agar tidak spam
+  _idleTimer = setTimeout(triggerIdleThought, IDLE_REPEAT_MS);
+}
+
+// Track aktivitas user
+['click', 'keydown', 'mousemove'].forEach(evt =>
+  document.addEventListener(evt, resetIdleTimer, { passive: true })
+);
+
+function sendVoice(audioBase64, format) {
+  if (!isConnected || isWaiting) return;
+
+  // Tampilkan placeholder di chat
+  document.getElementById('empty-state')?.remove();
+  addUserMessage('[Pesan suara 🎤]');
+  disableInput();
+  isWaiting = true;
+
+  ws.send(JSON.stringify({
+    type: 'user_input',
+    payload: {
+      input_mode:   'voice',
+      audio_base64: audioBase64,
+      audio_format: format,
+      text:         null,
+    }
+  }));
+  scrollToBottom();
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result.split(',')[1]);
+    reader.onerror   = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+
+/* ===================== ALWAYS-ON WAKE WORD ===================== */
+
+const WAKE_WORDS = ['naira', 'hai naira', 'hey naira', 'hei naira',
+                    'oi naira', 'eh naira', 'yo naira', 'halo naira'];
+
+let _recognition     = null;
+let _alwaysOnActive  = false;
+let _wakeDetected    = false;
+let _queryBuffer     = '';
+let _wakeTimeout     = null;
+
+function toggleAlwaysOn() {
+  _alwaysOnActive ? stopAlwaysOn() : startAlwaysOn();
+}
+
+function startAlwaysOn() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showToast('Browser tidak support Web Speech API. Gunakan Chrome/Edge!', 'error');
+    return;
+  }
+  if (!isConnected) {
+    showToast('Hubungkan ke server dulu!', 'error');
+    return;
+  }
+
+  _recognition = new SR();
+  _recognition.continuous      = true;
+  _recognition.interimResults  = true;
+  _recognition.lang            = 'id-ID';
+  _recognition.maxAlternatives = 1;
+
+  _recognition.onstart = () => {
+    _alwaysOnActive = true;
+    setAlwaysOnUI('idle');
+    showToast('👂 Mode "Naira..." aktif! Ucapkan namanya untuk mulai.', 'success');
+  };
+
+  _recognition.onresult = (event) => {
+    // Ambil semua hasil yang belum diproses
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result     = event.results[i];
+      const transcript = result[0].transcript.toLowerCase().trim();
+      const isFinal    = result.isFinal;
+
+      if (!_wakeDetected) {
+        // --- Cari wake word ---
+        const wakeFound = WAKE_WORDS.find(w => transcript.includes(w));
+        if (wakeFound) {
+          _wakeDetected = true;
+          playChime();
+          setAlwaysOnUI('listening');
+
+          // Cek apakah ada query langsung setelah wake word
+          let afterWake = transcript.replace(
+            new RegExp(`.*${wakeFound}[,، ]*`, 'i'), ''
+          ).trim();
+
+          if (afterWake && isFinal && afterWake.length > 2) {
+            // "Naira gw laper" → langsung kirim
+            submitVoiceQuery(afterWake);
+            resetWakeState();
+          } else if (afterWake) {
+            _queryBuffer = afterWake;
+            // Set timeout 7 detik — kalau diam terus reset
+            _wakeTimeout = setTimeout(() => {
+              if (_wakeDetected && !isWaiting) {
+                showToast('Nggak ada lanjutannya — balik idle.', 'info');
+                resetWakeState();
+              }
+            }, 7000);
+          } else {
+            // "Naira" doang — tunggu kalimat berikutnya
+            _wakeTimeout = setTimeout(() => {
+              if (_wakeDetected && !isWaiting) {
+                setAlwaysOnUI('idle');
+                _wakeDetected = false;
+              }
+            }, 7000);
+          }
+        }
+
+      } else {
+        // --- Sudah wake — kumpulkan query ---
+        clearTimeout(_wakeTimeout);
+        if (isFinal) {
+          const query = (_queryBuffer + ' ' + transcript).trim();
+          if (query.length > 1) {
+            submitVoiceQuery(query);
+          }
+          resetWakeState();
+        } else {
+          _queryBuffer = transcript;  // interim update
+          // Reset timeout tiap ada suara baru
+          clearTimeout(_wakeTimeout);
+          _wakeTimeout = setTimeout(() => {
+            if (_wakeDetected && _queryBuffer && !isWaiting) {
+              submitVoiceQuery(_queryBuffer);
+              resetWakeState();
+            }
+          }, 3500);
+        }
+      }
+    }
+  };
+
+  _recognition.onerror = (e) => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    console.warn('[AlwaysOn] Speech error:', e.error);
+  };
+
+  _recognition.onend = () => {
+    // Auto-restart selama mode aktif
+    if (_alwaysOnActive) {
+      setTimeout(() => {
+        try { _recognition.start(); } catch (_) {}
+      }, 400);
+    }
+  };
+
+  _recognition.start();
+}
+
+function stopAlwaysOn() {
+  _alwaysOnActive = false;
+  clearTimeout(_wakeTimeout);
+  if (_recognition) {
+    try { _recognition.stop(); } catch (_) {}
+    _recognition = null;
+  }
+  resetWakeState();
+  setAlwaysOnUI('off');
+  showToast('Mode "Naira..." dimatikan.', 'info');
+}
+
+function resetWakeState() {
+  _wakeDetected = false;
+  _queryBuffer  = '';
+  clearTimeout(_wakeTimeout);
+  if (_alwaysOnActive) setAlwaysOnUI('idle');
+}
+
+function submitVoiceQuery(text) {
+  if (!isConnected || isWaiting) return;
+  console.log('[AlwaysOn] Query:', text);
+
+  document.getElementById('empty-state')?.remove();
+  addUserMessage(`🎤 "${text}"`);
+  disableInput();
+  isWaiting = true;
+
+  ws.send(JSON.stringify({
+    type: 'user_input',
+    payload: { input_mode: 'text', text: text, audio_base64: null }
+  }));
+  scrollToBottom();
+}
+
+function setAlwaysOnUI(state) {
+  const btn       = document.getElementById('btn-always-on');
+  const indicator = document.getElementById('always-on-indicator');
+  if (!btn || !indicator) return;
+
+  switch (state) {
+    case 'off':
+      btn.classList.remove('ao-active');
+      btn.title = "Mode selalu dengerin — ucapkan 'Naira...'";
+      indicator.style.display = 'none';
+      indicator.className = 'always-on-indicator';
+      break;
+    case 'idle':
+      btn.classList.add('ao-active');
+      btn.title = "Aktif: ucapkan 'Naira...' kapan saja";
+      indicator.style.display = 'flex';
+      indicator.className = 'always-on-indicator idle';
+      indicator.innerHTML = '👂 Siap dengerin... ucapkan <strong>&nbsp;"Naira"&nbsp;</strong> untuk mulai';
+      break;
+    case 'listening':
+      btn.classList.add('ao-active');
+      indicator.style.display = 'flex';
+      indicator.className = 'always-on-indicator listening';
+      indicator.innerHTML = '🎙️ Naira dengerin... ngomong deh!';
+      break;
+  }
+}
+
+function playChime() {
+  try {
+    const ctx  = new AudioContext();
+    const osc  = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    // Dua nada pendek — mirip ding
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (_) {}
+}
+
+function addUserMessage(text, isHistory = false, timestamp = null) {
+  const area = document.getElementById('messages-area');
+  const now = timestamp ? formatTime(new Date(timestamp)) : formatTime(new Date());
+
+  const el = document.createElement('div');
+  el.className = `message message-user ${isHistory ? 'msg-history' : ''}`;
+  el.innerHTML = `
+    <div class="msg-avatar msg-avatar-user">U</div>
+    <div class="msg-content">
+      <div class="msg-bubble msg-bubble-user" ${isHistory ? 'style="opacity:0.88"' : ''}>${escapeHtml(text)}</div>
+      <div class="msg-meta">${now} ${isHistory ? '<span style="font-size:10px;opacity:0.6">(lampau)</span>' : ''}</div>
+    </div>
+  `;
+  area.appendChild(el);
+  scrollToBottom();
+}
+
+function addNairaMessage(text, emotion = 'neutral', params = {}, ms = 0, audioUrl = null, isHistory = false, isProactive = false, source = 'chat', timestamp = null) {
+  const area = document.getElementById('messages-area');
+  const now = timestamp ? formatTime(new Date(timestamp)) : formatTime(new Date());
+  const avatar = EMOTION_AVATAR[emotion] || '🌸';
+  const tagClass = `tag-${emotion}`;
+  const msgId = `msg-${Date.now()}-${Math.floor(Math.random()*1000)}`;
+
+  // Build audio bar HTML (jika ada audio URL)
+  const audioBarHtml = audioUrl ? `
+    <div class="audio-bar" id="audio-bar-${msgId}">
+      <button class="audio-play-btn" onclick="replayAudio('${audioUrl}', '${msgId}', '${emotion}')" data-emotion="${emotion}" title="Play suara NAIRA">
+        <i data-lucide="play"></i>
+      </button>
+      <div class="audio-waveform">
+        ${Array(8).fill('<div class="wave-bar" style="height:4px"></div>').join('')}
+      </div>
+      <span class="audio-label">&#128266; NAIRA</span>
+    </div>
+  ` : '';
+
+  // Badge proaktif — muncul kalau NAIRA ngomong sendiri
+  let proactiveBadge = '';
+  if (source === 'vision') {
+    proactiveBadge = `<span class="proactive-badge vision-badge" title="NAIRA lihat layar lo 👁‍🗨">👁‍🗨 liat layar</span>`;
+  } else if (isProactive) {
+    proactiveBadge = `<span class="proactive-badge" title="NAIRA nyeletuk sendiri 👁">👁 spontan</span>`;
+  }
+
+  const el = document.createElement('div');
+  el.className = `message message-naira ${isHistory ? 'msg-history' : ''} ${isProactive ? 'msg-proactive' : ''}`;
+  el.id = msgId;
+  el.innerHTML = `
+    <div class="msg-avatar msg-avatar-naira">${avatar}</div>
+    <div class="msg-content">
+      <div class="msg-bubble msg-bubble-naira" ${isHistory ? 'style="opacity:0.88"' : ''}>${escapeHtml(text)}</div>
+      <div class="msg-meta">
+        <span class="msg-emotion-tag ${tagClass}">${emotion}</span>
+        <span>${now}</span>
+        ${proactiveBadge}
+        ${isHistory ? '<span style="font-size:10px;opacity:0.6">(lampau)</span>' : ''}
+        ${ms > 0 ? `<span>${ms}ms</span>` : ''}
+      </div>
+      ${audioBarHtml}
+    </div>
+  `;
+  area.appendChild(el);
+  scrollToBottom();
+
+  // Render Lucide icons yang ada di HTML dinamis
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+
+  // Auto-play dengan queue system agar tidak tabrakan
+  if (audioUrl && audioEnabled && !isHistory) {
+    const isProactiveSource = (source === 'perception' || source === 'vision' || isProactive);
+    _enqueueAudio(audioUrl, msgId, emotion, isProactiveSource);
+  }
+}
+
+/* ===================== CHAT HISTORY & PERSISTENCE ===================== */
+
+let _historyLoaded = false;
+
+async function loadChatHistory() {
+  if (_historyLoaded) return;
+  _historyLoaded = true;  // Set dulu agar tidak re-fetch saat reconnect, apapun hasilnya
+  try {
+    const r = await fetch('/api/chat/history?limit=40');
+    const data = await r.json();
+    if (data.status === 'ok' && data.messages && data.messages.length > 0) {
+      document.getElementById('empty-state')?.remove();
+      const area = document.getElementById('messages-area');
+
+      const divider = document.createElement('div');
+      divider.className = 'msg-system';
+      divider.style.margin = '14px auto';
+      divider.style.opacity = '0.75';
+      divider.style.fontSize = '12px';
+      divider.innerHTML = `📜 <em>Riwayat percakapan sebelumnya (${data.messages.length} pesan)</em>`;
+      area.appendChild(divider);
+
+      for (const m of data.messages) {
+        if (m.role === 'user') {
+          addUserMessage(m.content, true, m.created_at);
+        } else {
+          // audio_url dari history tidak di-autoplay (sudah dihapus saat clear)
+          const safeAudioUrl = m.audio_url || null;
+          addNairaMessage(m.content, m.emotion || 'neutral', {}, 0, safeAudioUrl, true, false, 'chat', m.created_at);
+        }
+      }
+      scrollToBottom();
+    }
+  } catch (err) {
+    console.warn('[History] Error loading history:', err);
+    _historyLoaded = false;  // Reset agar bisa retry jika error jaringan
+  }
+}
+
+async function clearHistory() {
+  if (!confirm('Mulai sesi baru? Riwayat obrolan di layar akan dibersihkan dan memori percakapan sesi ini akan diselesaikan.')) return;
+  try {
+    // Stop webcam dan audio dulu sebelum clear
+    if (_webcamActive) stopWebcam();
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    _stopLipSync();
+    // Reset audio queue agar tidak ada spontan yang pending
+    _audioQueue = [];
+    _audioPlaying = false;
+
+
+    const r = await fetch('/api/chat/clear', { method: 'POST' });
+    if (!r.ok) {
+      const err = await r.text();
+      showToast('Gagal clear: ' + err.slice(0, 60), 'error');
+      return;
+    }
+    const data = await r.json();
+    if (data.status !== 'ok') {
+      showToast('Server error saat clear: ' + (data.message || ''), 'error');
+      return;
+    }
+
+    // Reset UI
+    const area = document.getElementById('messages-area');
+    area.innerHTML = `
+      <div class="empty-state" id="empty-state">
+        <div class="empty-state-icon">🌸</div>
+        <h2>Sesi Baru Dimulai!</h2>
+        <p>NAIRA siap ngobrol lagi dari awal. Ketik pesan atau gunakan 🎤 suara!</p>
+      </div>
+    `;
+    _historyLoaded = false;
+    isWaiting = false;
+    enableInput();
+    removeThinking();
+    showToast('Sesi baru telah dimulai! 🧹', 'success');
+  } catch (e) {
+    showToast('Gagal clear history: ' + e.message, 'error');
+    console.error('[clearHistory] Error:', e);
+  }
+}
+
+function exportMemory() {
+  showToast('Mengunduh backup memory ZIP...', 'info');
+  window.location.href = '/api/memory/export';
+}
+
+/* ===================== VTS IDLE ANIMATION ===================== */
+
+let _idleActive = true;
+
+async function fetchIdleStatus() {
+  try {
+    const r = await fetch('/api/vts/idle');
+    const data = await r.json();
+    _idleActive = data.active;
+    updateIdleUI();
+  } catch (e) {}
+}
+
+async function toggleIdle() {
+  _idleActive = !_idleActive;
+  try {
+    const r = await fetch('/api/vts/idle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active: _idleActive })
+    });
+    const data = await r.json();
+    _idleActive = data.active;
+    updateIdleUI();
+    showToast(_idleActive ? 'Idle animation aktif! 💤' : 'Idle animation nonaktif', 'info');
+  } catch (e) {
+    showToast('Gagal ubah idle status: ' + e.message, 'error');
+  }
+}
+
+function updateIdleUI() {
+  const btn = document.getElementById('btn-idle');
+  if (!btn) return;
+  if (_idleActive) {
+    btn.classList.add('ao-active');
+    btn.title = 'Idle Animation AKTIF — klik untuk matikan';
+  } else {
+    btn.classList.remove('ao-active');
+    btn.title = 'Idle Animation NONAKTIF — klik untuk nyalakan';
+  }
+}
+
+function addSystemMessage(text, isHtml = false) {
+  const area = document.getElementById('messages-area');
+  const el = document.createElement('div');
+  el.className = 'msg-system';
+  if (isHtml) { el.innerHTML = text; } else { el.textContent = text; }
+  area.appendChild(el);
+  scrollToBottom();
+}
+
+function addThinkingIndicator() {
+  removeThinking();
+  const area = document.getElementById('messages-area');
+
+  thinkingEl = document.createElement('div');
+  thinkingEl.className = 'message message-naira';
+  thinkingEl.id = 'thinking-indicator';
+  thinkingEl.innerHTML = `
+    <div class="msg-avatar msg-avatar-naira">🌸</div>
+    <div class="msg-content">
+      <div class="thinking-bubble">
+        <div class="typing-dots">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+        <span style="font-size:13px;color:var(--text-muted)">NAIRA lagi mikir...</span>
+      </div>
+    </div>
+  `;
+  area.appendChild(thinkingEl);
+  scrollToBottom();
+}
+
+function removeThinking() {
+  const el = document.getElementById('thinking-indicator');
+  if (el) el.remove();
+  thinkingEl = null;
+}
+
+/* ===================== EMOTION DISPLAY ===================== */
+
+function updateEmotionDisplay(emotion, params) {
+  // Update badge
+  const badge = document.getElementById('emotion-badge');
+  const label = document.getElementById('emotion-label');
+  badge.className = `emotion-badge emotion-${emotion}`;
+  label.textContent = emotion;
+
+  // Update avatar emoji (fallback jika Live2D tidak load)
+  const avatarDisplay = document.getElementById('avatar-display');
+  if (avatarDisplay) avatarDisplay.textContent = EMOTION_AVATAR[emotion] || '🌸';
+
+  // Update Live2D param bars
+  if (params?.live2d_params) {
+    updateParamBar('EyeLOpen', params.live2d_params['ParamEyeLOpen'] ?? 1.0);
+    updateParamBar('EyeROpen', params.live2d_params['ParamEyeROpen'] ?? 1.0);
+    updateParamBar('MouthForm', params.live2d_params['ParamMouthForm'] ?? 0.0, true);
+    updateParamBar('BrowLY',   params.live2d_params['ParamBrowLY'] ?? 0.0, true);
+    updateParamBar('BrowRY',   params.live2d_params['ParamBrowRY'] ?? 0.0, true);
+    updateParamBar('Cheek',    params.live2d_params['ParamCheek'] ?? 0.0);
+  }
+
+  // Kirim emosi ke Live2D model langsung
+  if (typeof window.applyEmotionToLive2D === 'function') {
+    window.applyEmotionToLive2D(emotion);
+  }
+}
+
+function updateParamBar(id, value, canBeNegative = false) {
+  const bar = document.getElementById(`param-${id}`);
+  const val = document.getElementById(`val-${id}`);
+  if (!bar || !val) return;
+
+  // Normalize value to 0-100% for bar display
+  // canBeNegative: range -1 to 1 → display 0-100% mapped from abs
+  let pct;
+  if (canBeNegative) {
+    pct = ((value + 1) / 2) * 100; // -1..1 → 0..100
+  } else {
+    pct = Math.max(0, Math.min(1, value)) * 100; // 0..1 → 0..100
+  }
+
+  bar.style.width = pct.toFixed(1) + '%';
+  val.textContent = value.toFixed(2);
+}
+
+/* ===================== AUDIO FUNCTIONS ===================== */
+
+// ── Lip Sync — simulasi mouth movement saat audio main ───────────────────
+// Pakai Web Audio Analyser SEPARATE dari audio element (fetch decode)
+// Ini TIDAK mengganggu playback audio yang sudah jalan
+let _lipSyncRaf    = null;
+let _lipSyncActive = false;
+
+function _stopLipSync() {
+  _lipSyncActive = false;
+  if (_lipSyncRaf) { cancelAnimationFrame(_lipSyncRaf); _lipSyncRaf = null; }
+  const m = window._nairaLive2DModel;
+  if (m) {
+    try { m.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', 0); } catch(_){}
+    try { m.internalModel.coreModel.setParameterValueById('ParamMouthForm',  0); } catch(_){}
+  }
+}
+
+// Lip sync via AudioAnalyser yang decode audio TERPISAH dari playback
+// Tidak ada koneksi ke <audio> element sehingga tidak ganggu suara
+async function _startLipSyncFromUrl(audioUrl) {
+  _lipSyncActive = true;
+  try {
+    const ctx      = new (window.AudioContext || window.webkitAudioContext)();
+    const resp     = await fetch(audioUrl);
+    const buf      = await resp.arrayBuffer();
+    const decoded  = await ctx.decodeAudioData(buf);
+
+    // Buat offline analyser untuk scan amplitude per frame
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    const source   = ctx.createBufferSource();
+    source.buffer  = decoded;
+    source.connect(analyser);
+    // Tidak connect ke destination — ini silent analysis saja
+    source.start(0);
+
+    const dataArr = new Uint8Array(analyser.frequencyBinCount);
+    function tick() {
+      if (!_lipSyncActive) { ctx.close(); return; }
+      analyser.getByteFrequencyData(dataArr);
+      let sum = 0;
+      for (let i = 8; i < 80 && i < dataArr.length; i++) sum += dataArr[i];
+      const avg  = sum / Math.min(72, dataArr.length);
+      const open = Math.min(1.0, avg / 60);
+      const m = window._nairaLive2DModel;
+      if (m) {
+        try { m.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', open); } catch(_){}
+        try { m.internalModel.coreModel.setParameterValueById('ParamMouthForm', open * 0.4); } catch(_){}
+      }
+      _lipSyncRaf = requestAnimationFrame(tick);
+    }
+    tick();
+    source.onended = () => { _stopLipSync(); ctx.close(); };
+  } catch (e) {
+    // Fallback: simulasi sine wave untuk durasi estimate
+    console.warn('[LipSync] Decode error, fallback sine:', e.message);
+    _lipSyncSine();
+  }
+}
+
+function _lipSyncSine() {
+  _lipSyncActive = true;
+  let t = 0;
+  function tick() {
+    if (!_lipSyncActive) return;
+    t += 0.18;
+    // Pola alami: burst speak lalu jeda singkat
+    const env  = Math.max(0, Math.sin(t * 0.3));
+    const open = env * (0.5 + 0.5 * Math.abs(Math.sin(t * 3.2)));
+    const m = window._nairaLive2DModel;
+    if (m) {
+      try { m.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', open); } catch(_){}
+    }
+    _lipSyncRaf = requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+// ── Audio Queue System ─────────────────────────────────────────────────────
+// Mencegah tabrakan antara spontan dan response, atau spontan vs spontan.
+// Chat response (non-proactive) = prioritas tinggi → langsung play + clear queue.
+// Spontan/proactive = masuk queue → play setelah audio sebelumnya selesai.
+
+let _audioQueue   = [];   // [{audioUrl, msgId, emotion}]
+let _audioPlaying = false;
+
+function _enqueueAudio(audioUrl, msgId, emotion, isProactive) {
+  if (!isProactive) {
+    // Chat response: prioritas tinggi — stop apapun, clear queue, langsung play
+    _audioQueue = [];
+    _audioPlaying = false;
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; _stopLipSync(); }
+    setTimeout(() => _playQueued(audioUrl, msgId, emotion), 100);
+  } else {
+    // Spontan: hanya play jika tidak ada yang sedang main
+    if (_audioPlaying) {
+      // Sudah ada audio → queue (max 1 spontan pending, buang yang lama)
+      _audioQueue = [{audioUrl, msgId, emotion}];
+    } else {
+      setTimeout(() => _playQueued(audioUrl, msgId, emotion), 200);
+    }
+  }
+}
+
+function _playQueued(audioUrl, msgId, emotion) {
+  _audioPlaying = true;
+  // Jalankan playAudio normal — onended akan panggil _onAudioDone
+  playAudio(audioUrl, msgId, emotion, /*fromQueue=*/true);
+}
+
+function _onAudioDone() {
+  _audioPlaying = false;
+  // Cek apakah ada spontan pending di queue
+  if (_audioQueue.length > 0) {
+    const next = _audioQueue.shift();
+    setTimeout(() => _playQueued(next.audioUrl, next.msgId, next.emotion), 300);
+  }
+}
+
+// Replay manual dari tombol ▶ — juga gerakkan avatar VTube Studio
+function replayAudio(audioUrl, msgId, emotion) {
+  if (audioUrl) {
+    const btn = document.querySelector(`#audio-bar-${msgId} .audio-play-btn`);
+    const emo = emotion || (btn && btn.dataset.emotion) || 'neutral';
+    fetch(`${API_BASE}/vts/replay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audio_url: audioUrl, emotion: emo }),
+    }).catch(() => {});
+  }
+  playAudio(audioUrl, msgId, emotion);
+}
+
+function playAudio(audioUrl, msgId, emotion) {
+  if (!audioUrl) return;
+
+  // Stop audio & lip sync yang sedang main
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+    document.querySelectorAll('.wave-bar').forEach(b => b.classList.remove('playing'));
+  }
+  _stopLipSync();
+
+  const fullUrl = audioUrl.startsWith('http') ? audioUrl : `http://localhost:8000${audioUrl}`;
+  // JANGAN set crossOrigin agar tidak ganggu playback
+  currentAudio = new Audio(fullUrl);
+
+
+  const bars = document.querySelectorAll(`#audio-bar-${msgId} .wave-bar`);
+  bars.forEach(b => b.classList.add('playing'));
+
+  const btn = document.querySelector(`#audio-bar-${msgId} .audio-play-btn`);
+  if (btn) { btn.innerHTML = '<i data-lucide="pause"></i>'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+
+  // ── Emit emotion ke Live2D saat replay manual ───────────────────────────
+  const resolvedEmotion = emotion || (btn && btn.dataset.emotion) || 'neutral';
+  if (typeof window.applyEmotionToLive2D === 'function') {
+    window.applyEmotionToLive2D(resolvedEmotion);
+  }
+  // Update emotion badge juga
+  updateEmotionDisplay(resolvedEmotion, {});
+
+  // ── Lip sync terpisah dari playback — decode audio di AudioContext sendiri ──
+  _startLipSyncFromUrl(fullUrl);
+
+  currentAudio.play().catch(err => {
+    console.warn('[Audio] Gagal play:', err);
+    showToast('Gagal play audio — coba refresh halaman', 'error');
+    _stopLipSync();
+    _onAudioDone();
+  });
+
+  currentAudio.onended = () => {
+    bars.forEach(b => b.classList.remove('playing'));
+    if (btn) { btn.innerHTML = '<i data-lucide="play"></i>'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+    currentAudio = null;
+    _stopLipSync();
+    _onAudioDone();
+  };
+
+  currentAudio.onerror = () => {
+    bars.forEach(b => b.classList.remove('playing'));
+    if (btn) { btn.innerHTML = '<i data-lucide="play"></i>'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+    currentAudio = null;
+    _stopLipSync();
+    _onAudioDone();
+  };
+}
+
+/* ===== DEV PANEL: Live2D params collapsible ===== */
+function toggleDevPanel() {
+  const panel = document.getElementById('params-panel');
+  const toggle = document.getElementById('dev-panel-toggle');
+  if (!panel || !toggle) return;
+  const isOpen = panel.classList.toggle('open');
+  toggle.classList.toggle('open', isOpen);
+  // Re-render lucide icon after DOM change
+  if (window.lucide) lucide.createIcons();
+}
+
+/* ===== LIVE STATE DOT: update header state indicator ===== */
+function setLiveStateDot(state) {
+  // state: 'idle' | 'thinking' | 'speaking'
+  const dot = document.getElementById('live-state-dot');
+  if (!dot) return;
+  dot.className = 'live-state-dot ' + (state || 'idle');
+}
+
+function toggleAudio() {
+  audioEnabled = !audioEnabled;
+  const btn = document.getElementById('btn-audio');
+
+  if (audioEnabled) {
+    btn.innerHTML = '<i data-lucide="volume-2"></i>';
+    btn.title = 'Suara ON — klik untuk mute';
+    btn.style.color = '';
+    showToast('Suara NAIRA aktif', 'info');
+  } else {
+    btn.innerHTML = '<i data-lucide="volume-x"></i>';
+    btn.title = 'Suara OFF — klik untuk unmute';
+    btn.style.color = 'var(--red-400)';
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    showToast('Suara NAIRA dimatikan', 'info');
+  }
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+/* ===================== MEMORY ACTIONS ===================== */
+
+async function resetMemory() {
+  if (!confirm('Reset short-term memory? Percakapan sebelumnya akan terlupakan.')) return;
+  try {
+    const r = await fetch(`${API_BASE}/memory/reset`, { method: 'POST' });
+    const data = await r.json();
+    addSystemMessage('🗑️ Memory direset. Sesi baru dimulai!');
+    showToast('Memory berhasil direset', 'success');
+  } catch (e) {
+    showToast('Gagal reset memory', 'error');
+  }
+}
+
+async function viewMemory() {
+  try {
+    const r = await fetch(`${API_BASE}/memory/summary`);
+    const data = await r.json();
+    const st = data.short_term;
+    const lt = data.long_term;
+    const info = [
+      `Short-term: ${st.message_count} pesan (max ${st.max_messages})`,
+      `Long-term: ${lt.available ? lt.fact_count + ' fakta' : 'tidak aktif (install chromadb)'}`,
+    ].join('\n');
+    showToast(info, 'info');
+    addSystemMessage(`🧠 Memory: ${st.message_count}/${st.max_messages} pesan | LTM: ${lt.available ? lt.fact_count + ' fakta' : 'N/A'}`);
+  } catch (e) {
+    showToast('Gagal ambil info memory (server mati?)', 'error');
+  }
+}
+
+/* ===================== UTILS ===================== */
+
+function setStatus(state, text) {
+  const dot = document.getElementById('status-dot');
+  const label = document.getElementById('status-text');
+  dot.className = `status-dot ${state}`;
+  label.textContent = text;
+}
+
+function updateHeaderStatus(text) {
+  document.getElementById('header-status').textContent = text;
+}
+
+function scrollToBottom() {
+  const area = document.getElementById('messages-area');
+  setTimeout(() => {
+    area.scrollTop = area.scrollHeight;
+  }, 50);
+}
+
+function disableInput() {
+  document.getElementById('btn-send').disabled = true;
+  document.getElementById('message-input').disabled = true;
+}
+
+function enableInput() {
+  document.getElementById('btn-send').disabled = false;
+  document.getElementById('message-input').disabled = false;
+  document.getElementById('message-input').focus();
+}
+
+function formatTime(date) {
+  return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function showToast(message, type = 'info', duration = 4000) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(20px)';
+    toast.style.transition = 'all 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, duration);
+}
+
+function autoResizeTextarea(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+/* ===================== VTS FUNCTIONS ===================== */
+
+async function checkVTSStatus() {
+  try {
+    const r = await fetch(`${API_BASE}/vts/status`);
+    const data = await r.json();
+    const btn = document.getElementById('btn-vts');
+    if (!btn) return;
+
+    if (data.connected) {
+      btn.innerHTML = '<i data-lucide="monitor-check"></i>';
+      btn.title = 'VTube Studio: TERHUBUNG — klik untuk test ekspresi';
+      btn.style.borderColor = 'rgba(74,222,128,0.5)';
+      btn.style.color = '#4ade80';
+    } else {
+      btn.innerHTML = '<i data-lucide="monitor"></i>';
+      btn.title = 'VTube Studio: OFFLINE — klik untuk connect';
+      btn.style.borderColor = '';
+      btn.style.color = '';
+    }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  } catch (e) {
+    // Server belum ready, skip
+  }
+}
+
+async function connectVTS() {
+  const btn = document.getElementById('btn-vts');
+  if (btn) {
+    btn.innerHTML = '<i data-lucide="loader"></i>';
+    btn.style.color = '#facc15';
+    btn.disabled = true;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  // Tampilkan instruksi SEBELUM memanggil API — user perlu switch ke VTube Studio SEKARANG
+  addSystemMessage('🎭 <strong>PERGI KE VTUBE STUDIO SEKARANG!</strong><br>Klik <strong>"Allow"</strong> pada popup yang muncul. Kamu punya 30 detik! ⏱️', true);
+  showToast('🎭 Buka VTube Studio → klik Allow pada popup!', 'info');
+
+  // Countdown visual di tombol
+  let countdown = 30;
+  const countdownInterval = setInterval(() => {
+    countdown--;
+    if (btn) btn.textContent = `${countdown}s`;
+    if (countdown <= 0) clearInterval(countdownInterval);
+  }, 1000);
+
+  try {
+    const r = await fetch(`${API_BASE}/vts/reconnect`, { method: 'POST' });
+    clearInterval(countdownInterval);
+    const data = await r.json();
+
+    if (data.status === 'connected') {
+      showToast('🎭 VTube Studio terhubung! Avatar NAIRA aktif.', 'success');
+      addSystemMessage('✅ VTube Studio berhasil terhubung! Coba chat ke NAIRA — avatar harusnya bergerak sekarang.');
+    } else {
+      showToast('⚠️ ' + (data.message || 'Gagal konek VTube Studio'), 'error');
+      addSystemMessage('❌ Gagal konek VTube Studio. Pastikan:<br>1. VTube Studio sudah buka<br>2. Settings → Plugin API → "Allow plugins" = ON<br>3. Klik 🎤 lagi dan langsung pergi ke VTube Studio untuk klik Allow', true);
+    }
+    await checkVTSStatus();
+  } catch (e) {
+    clearInterval(countdownInterval);
+    showToast('Gagal konek VTube Studio — server error?', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; }
+    await checkVTSStatus();
+  }
+}
+
+
+async function testVTSExpression() {
+  try {
+    const r = await fetch(`${API_BASE}/vts/test`, { method: 'POST' });
+    const data = await r.json();
+    showToast(data.message, 'info');
+  } catch (e) {
+    showToast('Gagal test ekspresi VTS', 'error');
+  }
+}
+
+// Override btn-vts onclick: jika sudah connected, test ekspresi; jika belum, connect
+document.addEventListener('DOMContentLoaded', () => {
+  // Init Lucide icons
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+
+  // === FIX: Enter = kirim, Shift+Enter = newline ===
+  const textarea = document.getElementById('message-input');
+  if (textarea) {
+    textarea.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+      // Shift+Enter: biarkan default (newline)
+    });
+  }
+
+  const btn = document.getElementById('btn-vts');
+  if (btn) {
+    btn.onclick = async () => {
+      const r = await fetch(`${API_BASE}/vts/status`).catch(() => null);
+      if (!r) { connectVTS(); return; }
+      const data = await r.json();
+      if (data.connected) { testVTSExpression(); } else { connectVTS(); }
+    };
+  }
+});
+
+/* ===================== INIT ===================== */
+
+// Auto-connect WebSocket on load
+window.addEventListener('load', () => {
+  connect();
+  document.getElementById('message-input').focus();
+
+  // Heartbeat WebSocket every 30s
+  setInterval(() => {
+    if (ws && isConnected) {
+      ws.send(JSON.stringify({ type: 'ping' }));
+    }
+  }, 30000);
+
+  // Auto-check VTS status setiap 10 detik
+  checkVTSStatus();
+  setInterval(checkVTSStatus, 10000);
+
+  // ── Inner State polling (Phase 10) ─────────────────────────────────────
+  async function pollInnerState() {
+    try {
+      const r = await fetch(`${API_BASE}/naira/state-summary`);
+      if (!r.ok) return;
+      const data = await r.json();
+      const inner    = data.inner_state || {};
+      const behavior = data.behavior    || {};
+
+      // Mood emoji — update both header (hidden) and left panel
+      const emojiEl = document.getElementById('mood-emoji');
+      if (emojiEl && inner.mood_emoji) {
+        emojiEl.textContent = inner.mood_emoji;
+        emojiEl.style.transform = 'scale(1.3)';
+        setTimeout(() => emojiEl.style.transform = 'scale(1)', 300);
+      }
+      const emojiLeft = document.getElementById('mood-emoji-left');
+      if (emojiLeft && inner.mood_emoji) emojiLeft.textContent = inner.mood_emoji;
+
+      // Energy bar
+      const energyEl = document.getElementById('energy-bar');
+      if (energyEl && inner.energy != null)
+        energyEl.style.width = Math.round(inner.energy * 100) + '%';
+      const energyLeft = document.getElementById('energy-bar-left');
+      if (energyLeft && inner.energy != null)
+        energyLeft.style.width = Math.round(inner.energy * 100) + '%';
+
+      // Social energy bar
+      const socialEl = document.getElementById('social-bar');
+      if (socialEl && inner.social_energy != null)
+        socialEl.style.width = Math.round(inner.social_energy * 100) + '%';
+      const socialLeft = document.getElementById('social-bar-left');
+      if (socialLeft && inner.social_energy != null)
+        socialLeft.style.width = Math.round(inner.social_energy * 100) + '%';
+
+      // Behavior badge — update both
+      const badgeEl = document.getElementById('behavior-badge');
+      if (badgeEl && behavior.current) {
+        badgeEl.textContent = behavior.current;
+        badgeEl.className = 'behavior-badge ' + behavior.current;
+      }
+      const badgeLeft = document.getElementById('behavior-badge-left');
+      if (badgeLeft && behavior.current) {
+        badgeLeft.textContent = behavior.current;
+        badgeLeft.className = 'behavior-badge ' + behavior.current;
+      }
+    } catch (_) { /* server belum ready / offline */ }
+  }
+
+  pollInnerState();
+  setInterval(pollInnerState, 10000);
+});
+</script>
+
+<!-- ===== LIVE2D INITIALIZATION ===== -->
+<script>
+// Tunggu semua resource selesai load, termasuk layout
+window.addEventListener('load', function() {
+  // requestAnimationFrame memastikan layout sudah dihitung
+  requestAnimationFrame(function() { setTimeout(initLive2D, 100); });
+});
+
+function initLive2D() {
+  const MODEL_URL = '/live2d-model/pachirisu%20anime%20girl%20-%20top%20half.model3.json';
+  const canvas  = document.getElementById('live2d-canvas');
+  const fallback = document.getElementById('avatar-display');
+  const frame   = document.getElementById('live2d-frame');
+  if (!canvas || !frame) { console.warn('[Live2D] Element tidak ditemukan'); return; }
+
+  // Ukuran frame HARUS > 0
+  let size = frame.offsetWidth;
+  if (size <= 0) {
+    console.warn('[Live2D] Frame width=0, retry...');
+    setTimeout(initLive2D, 300);
+    return;
+  }
+  console.log('[Live2D] Frame size:', size);
+
+  // Loading indicator
+  const loadEl = document.createElement('div');
+  loadEl.className = 'live2d-loading';
+  loadEl.textContent = '\u2728';
+  frame.appendChild(loadEl);
+
+  function showFallback(reason) {
+    console.warn('[Live2D] Fallback:', reason);
+    canvas.style.display = 'none';
+    if (loadEl.parentNode) loadEl.remove();
+    fallback.style.display = '';
+  }
+
+  // Cek library tersedia
+  if (!window.PIXI || !window.PIXI.live2d) {
+    showFallback('PIXI.live2d tidak tersedia');
+    return;
+  }
+
+  // Init PIXI Application dengan ukuran yg sudah benar
+  const app = new PIXI.Application({
+    view: canvas,
+    width: size,
+    height: size,
+    backgroundAlpha: 0,
+    antialias: true,
+    resolution: window.devicePixelRatio || 1,
+    autoDensity: true,
+  });
+
+  // Load model
+  PIXI.live2d.Live2DModel.from(MODEL_URL).then(function(model) {
+    app.stage.addChild(model);
+
+    // Log dimensi asli untuk debug
+    const mw = model.internalModel.originalWidth  || model.width  || 4096;
+    const mh = model.internalModel.originalHeight || model.height || 4096;
+    console.log('[Live2D] Model OK. Internal w:', mw, 'h:', mh,
+                '| Display w:', model.width.toFixed(0), 'h:', model.height.toFixed(0));
+
+    // Scale dan posisi model
+    var displayW = model.width  || mw;
+    var displayH = model.height || mh;
+    var scale    = (size / Math.max(displayW, displayH)) * 1.1;
+    model.anchor.set(0.5, 0.5);
+    model.scale.set(scale);
+    model.x = size * 0.5;
+    model.y = size * 0.5;
+    console.log('[Live2D] scale:', scale.toFixed(4), '| final pos:', model.x.toFixed(0), model.y.toFixed(0));
+
+    // Tampilkan canvas
+    if (loadEl.parentNode) loadEl.remove();
+    canvas.style.display = '';
+    fallback.style.display = 'none';
+
+    // Simpan global
+    window._nairaLive2DApp   = app;
+    window._nairaLive2DModel = model;
+
+    // DEBUG: log semua parameter IDs satu per satu
+    try {
+      var cm = model.internalModel.coreModel;
+      var paramCount = cm.getParameterCount ? cm.getParameterCount() : 0;
+      var paramIds = [];
+      for (var pi = 0; pi < paramCount; pi++) {
+        try { paramIds.push(cm.getParameterId(pi)); } catch(e){}
+      }
+      console.log('[Live2D] === PARAMETER IDs (' + paramCount + ') ===');
+      paramIds.forEach(function(id) { console.log('  -', id); });
+      // Test MouthForm langsung
+      var before = cm.getParameterValueById ? cm.getParameterValueById('ParamMouthForm') : '?';
+      cm.setParameterValueById('ParamMouthForm', 0.9);
+      var after  = cm.getParameterValueById ? cm.getParameterValueById('ParamMouthForm') : '?';
+      console.log('[Live2D] MouthForm test: before=' + before + ' after=' + after + ' (should be 0.9)');
+    } catch(e) { console.log('[Live2D] Debug error:', e.message); }
+
+    // Jangan stop motions — biarkan model breath/physics tetap jalan
+    // Ticker kita running last di 60fps, akan override motion setiap frame
+
+    // State emosi
+    window._live2dEmotion = 'neutral';
+
+    // Ticker: napas + persist emosi (running after model's own update)
+    var t = 0;
+    app.ticker.add(function() {
+      t += 0.016;
+      var c = model.internalModel.coreModel;
+      var ep = window._live2dEmotionParams || { mouthForm: 0, browLY: 0, browRY: 0, cheek: 0, eyeSmile: 0 };
+      // Napas manual (model's own breath might be stopped by motion, so we force it)
+      try { c.setParameterValueById('ParamBreath', Math.sin(t*0.8)*0.5+0.5); } catch(e){}
+      // Persist emosi setiap frame — dikali 1.4 untuk intensitas lebih visible
+      try { c.setParameterValueById('ParamMouthForm',  Math.max(-1, Math.min(1, ep.mouthForm))); } catch(e){}
+      try { c.setParameterValueById('ParamBrowLY',     Math.max(-1, Math.min(1, ep.browLY)));    } catch(e){}
+      try { c.setParameterValueById('ParamBrowRY',     Math.max(-1, Math.min(1, ep.browRY)));    } catch(e){}
+      try { c.setParameterValueById('ParamCheek',      Math.max( 0, Math.min(1, ep.cheek)));     } catch(e){}
+      // EyeSmile untuk ekspresi lebih visible (happy/playful/excited)
+      var es = ep.eyeSmile || 0;
+      try { c.setParameterValueById('ParamEyeSmileL', Math.max(0, Math.min(1, es))); } catch(e){}
+      try { c.setParameterValueById('ParamEyeSmileR', Math.max(0, Math.min(1, es))); } catch(e){}
+    });
+
+    // Blink
+    (function blink() {
+      setTimeout(function() {
+        var bt = 0;
+        var c  = model.internalModel.coreModel;
+        var iv = setInterval(function() {
+          bt += 0.12;
+          var v = bt < 0.5 ? 1-(bt/0.5) : (bt-0.5)/0.5;
+          try { c.setParameterValueById('ParamEyeLOpen', Math.max(0,Math.min(1,v))); } catch(e){}
+          try { c.setParameterValueById('ParamEyeROpen', Math.max(0,Math.min(1,v))); } catch(e){}
+          if (bt >= 1) { clearInterval(iv); blink(); }
+        }, 30);
+      }, 3000 + Math.random()*3000);
+    })();
+
+    // Mouse look — Live2D browser langsung
+    // Smooth state untuk browser lerp
+    var _bLerpAX = 0, _bLerpAY = 0, _bLerpEX = 0, _bLerpEY = 0, _bLerpBX = 0;
+    var _bTgtAX  = 0, _bTgtAY  = 0, _bTgtEX  = 0, _bTgtEY  = 0, _bTgtBX  = 0;
+    var _BLERP   = 0.15;  // lerp factor per frame (browser)
+
+    // Fungsi global: set target mouse untuk Live2D browser
+    window._applyMouseToLive2D = function(dx, dy) {
+      _bTgtAX = dx * 25;   _bTgtAY = -dy * 15;
+      _bTgtEX = dx * 1.5;  _bTgtEY = -dy * 1.5;
+      _bTgtBX = dx * 8;
+    };
+
+    // Lerp ticker — smooth menuju target setiap frame
+    app.ticker.add(function() {
+      _bLerpAX += (_bTgtAX - _bLerpAX) * _BLERP;
+      _bLerpAY += (_bTgtAY - _bLerpAY) * _BLERP;
+      _bLerpEX += (_bTgtEX - _bLerpEX) * _BLERP;
+      _bLerpEY += (_bTgtEY - _bLerpEY) * _BLERP;
+      _bLerpBX += (_bTgtBX - _bLerpBX) * _BLERP;
+      var c = model.internalModel.coreModel;
+      try { c.setParameterValueById('ParamAngleX',    _bLerpAX); } catch(e){}
+      try { c.setParameterValueById('ParamAngleY',    _bLerpAY); } catch(e){}
+      try { c.setParameterValueById('ParamEyeBallX',  _bLerpEX); } catch(e){}
+      try { c.setParameterValueById('ParamEyeBallY',  _bLerpEY); } catch(e){}
+      try { c.setParameterValueById('ParamBodyAngleX',_bLerpBX); } catch(e){}
+    });
+
+    // DOM mousemove — saat cursor di dalam browser window
+    document.addEventListener('mousemove', function(e) {
+      var dx = (e.clientX / window.innerWidth  - 0.5) * 2;  // -1..1
+      var dy = (e.clientY / window.innerHeight - 0.5) * 2;
+      if (window._applyMouseToLive2D) window._applyMouseToLive2D(dx, dy);
+    });
+
+  }).catch(function(err) { showFallback(err.message); });
+}
+
+// ── VTS Mouse Tracking — Global Listener (independen dari Live2D load) ─────
+// Dipasang sekali, selalu aktif, tidak bergantung pada Live2D model callback.
+(function() {
+  var _vtsMThrottle = 0;
+  var _vtsMCnt = 0;
+
+  document.addEventListener('mousemove', function(e) {
+    var now = Date.now();
+    if (now - _vtsMThrottle < 33) return;  // throttle ~30fps
+    _vtsMThrottle = now;
+
+    // Normalisasi posisi mouse: -0.5..0.5 relatif ke tengah viewport
+    var dx = (e.clientX / window.innerWidth  - 0.5);
+    var dy = (e.clientY / window.innerHeight - 0.5);
+
+    // Kirim ke backend via window.ws (cross-script safe)
+    var _ws = window.ws;
+    if (_ws && _ws.readyState === WebSocket.OPEN) {
+      _ws.send(JSON.stringify({
+        type: 'vts_mouse',
+        payload: { dx: Math.round(dx * 1000) / 1000, dy: Math.round(dy * 1000) / 1000 }
+      }));
+      _vtsMCnt++;
+      if (_vtsMCnt === 1 || _vtsMCnt % 150 === 0) {
+        console.log('[VTS-Mouse] Sent #' + _vtsMCnt + ' dx=' + dx.toFixed(3) + ' dy=' + dy.toFixed(3)
+                    + ' | ws.readyState=' + _ws.readyState);
+      }
+    }
+  });
+
+  console.log('[VTS-Mouse] Global listener terpasang (window.ws mode).');
+})();
+
+// Emotion mapping — update window global state (ticker membacanya setiap frame)
+window._live2dEmotionParams = { mouthForm: 0, browLY: 0, browRY: 0, cheek: 0, eyeSmile: 0 };
+// [mouthForm, browLY, browRY, cheek, eyeSmile]
+// Range: mouthForm -1(frown)..1(smile), brow -1..1, cheek 0..1, eyeSmile 0..1
+window._live2dEmotionMaps = {
+  neutral:   [ 0,    0,    0,    0,    0   ],
+  playful:   [ 0.9,  0.4,  0.4,  0.5,  0.6 ],
+  excited:   [ 1.0,  0.6,  0.6,  0.7,  0.9 ],
+  smug:      [ 0.7, -0.5, -0.5,  0,    0.3 ],
+  caring:    [ 0.8,  0.3,  0.3,  0.4,  0.5 ],
+  pouty:     [-0.8,  0.5,  0.5,  0,    0   ],
+  flustered: [ 0.5,  0.6,  0.6,  0.9,  0.4 ],
+};
+window.applyEmotionToLive2D = function(emotion) {
+  var p = window._live2dEmotionMaps[emotion] || window._live2dEmotionMaps.neutral;
+  window._live2dEmotionParams = {
+    mouthForm: p[0], browLY: p[1], browRY: p[2], cheek: p[3], eyeSmile: p[4] || 0
+  };
+  window._live2dEmotion = emotion;
+  // Juga set langsung agar terasa instant saat dipanggil
+  var m = window._nairaLive2DModel;
+  if (m) {
+    var c = m.internalModel.coreModel;
+    try { c.setParameterValueById('ParamMouthForm',  p[0]); } catch(e){}
+    try { c.setParameterValueById('ParamBrowLY',     p[1]); } catch(e){}
+    try { c.setParameterValueById('ParamBrowRY',     p[2]); } catch(e){}
+    try { c.setParameterValueById('ParamCheek',      p[3]); } catch(e){}
+    try { c.setParameterValueById('ParamEyeSmileL',  p[4] || 0); } catch(e){}
+    try { c.setParameterValueById('ParamEyeSmileR',  p[4] || 0); } catch(e){}
+  }
+};
+</script>
+
+</body>
+</html>

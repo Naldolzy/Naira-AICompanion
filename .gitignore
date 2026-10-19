@@ -1,0 +1,49 @@
+.env
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Model files (besar, jangan di-commit)
+models/
+*.bin
+*.gguf
+*.safetensors
+
+# Audio temp files SAJA yang di-exclude (generated, bisa di-regenerate)
+data/audio_temp/
+Naira-TTS-Server/runtime/audio/
+
+# JANGAN exclude data/ secara keseluruhan!
+# File-file ini HARUS ikut saat folder dipindah ke device lain:
+# - data/naira.db          (memory chat + fakta)
+# - data/user_profile.json (profil user)
+# - data/vector_store/     (long-term memory ChromaDB)
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Python venv (tidak portable, recreate di device baru via setup.bat)
+venv/
+.venv/

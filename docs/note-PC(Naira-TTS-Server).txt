@@ -1,0 +1,106 @@
+(.venv) PS D:\AI\Naira-TTS-Server> .\start-all-services.bat
+===================================================
+ NAIRA AI - Start All TTS Services (Opsi A)
+===================================================
+
+[1/2] Menyalakan F5-TTS Worker Microservice (Port 8766) di jendela baru...
+[OK] Menjalankan start-f5-worker.bat dari folder f5-worker...
+
+[2/2] Menunggu 4 detik agar worker siap di VRAM...
+
+Menyalakan Naira-TTS + RVC Service (Port 8765)...
+============================================
+ Naira TTS PC Service - RVC CUDA (Port 8765)
+============================================
+Python:
+CUDA: True
+GPU: NVIDIA GeForce RTX 5060
+
+Menjalankan service pada port 8765...
+Hentikan dengan Ctrl+C.
+
+INFO:     Loading environment from '.env'
+INFO:     Started server process [2152]
+INFO:     Waiting for application startup.
+21:16:39 [INFO] naira-tts: Naira TTS PC Service — engine=tts_rvc device=cuda
+21:16:39 [INFO] naira.tts.rvc: [RVC] Provider init — base_engine=f5 base_voice=id-ID-GadisNeural f0=rmvpe
+21:16:39 [INFO] naira.tts.rvc: [RVC] Model path: D:\AI\Naira-RVC\voices\naira.pth
+21:16:39 [INFO] naira.tts.rvc: [RVC] Load model — device=cuda
+21:16:41 [INFO] naira.tts.rvc: [RVC] edge-tts: OK
+21:16:42 [INFO] naira.tts.rvc: [F5-Worker] Worker belum aktif di http://127.0.0.1:8766 (jalankan start-f5-worker.bat atau start-all-services.bat). Fallback Edge-TTS siap.
+21:16:42 [INFO] naira.tts.rvc: [F5] Mode subprocess CLI diset di .env.
+21:17:03 [INFO] faiss.loader: Loading faiss with AVX2 support.
+21:17:03 [INFO] faiss.loader: Could not load library with AVX2 support due to:
+ModuleNotFoundError("No module named 'faiss.swigfaiss_avx2'")
+21:17:03 [INFO] faiss.loader: Loading faiss.
+21:17:04 [INFO] faiss.loader: Successfully loaded faiss.
+21:18:12 [INFO] rvc_python.configs.config: Found GPU NVIDIA GeForce RTX 5060
+is_half:True, device:cuda
+21:18:12 [INFO] rvc_python.modules.vc.modules: Loading: D:\AI\Naira-RVC\voices\naira.pth
+D:\AI\Naira-RVC\.venv\lib\site-packages\torch\nn\utils\weight_norm.py:143: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+gin_channels: 256 self.spk_embed_dim: 109
+Model naira.pth loaded.
+21:18:25 [INFO] naira.tts.rvc: [RVC] rvc-python loaded — model=naira.pth device=cuda
+21:18:25 [INFO] naira-tts: Service siap. Health: {'engine': 'tts_rvc', 'status': 'ready', 'model_loaded': True, 'device': 'cuda', 'rvc_active': True, 'base_engine': 'f5', 'f5_worker_url': 'http://127.0.0.1:8766', 'f5_worker_active': False, 'f5_loaded': False, 'f5_error': None, 'base_voice': 'id-ID-GadisNeural', 'error': None}
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8765 (Press CTRL+C to quit)
+
+D:\AI\Naira-TTS-Server>.venv\Scripts\activate.bat
+
+(.venv) D:\AI\Naira-TTS-Server>start-tts-server.bat
+============================================
+ Naira TTS PC Service - RVC CUDA (Port 8765)
+============================================
+Python:
+CUDA: True
+GPU: NVIDIA GeForce RTX 5060
+
+Menjalankan service pada port 8765...
+Hentikan dengan Ctrl+C.
+
+INFO:     Loading environment from '.env'
+INFO:     Started server process [2824]
+INFO:     Waiting for application startup.
+21:23:00 [INFO] naira-tts: Naira TTS PC Service — engine=tts_rvc device=cuda
+21:23:00 [INFO] naira.tts.rvc: [RVC] Provider init — base_engine=f5 base_voice=id-ID-GadisNeural f0=rmvpe
+21:23:00 [INFO] naira.tts.rvc: [RVC] Model path: D:\AI\Naira-RVC\voices\naira.pth
+21:23:00 [INFO] naira.tts.rvc: [RVC] Load model — device=cuda
+21:23:01 [INFO] naira.tts.rvc: [RVC] edge-tts: OK
+21:23:01 [INFO] naira.tts.rvc: [F5-Worker] Worker AKTIF & SIAP di http://127.0.0.1:8766! (Device: cuda)
+21:23:07 [INFO] faiss.loader: Loading faiss with AVX2 support.
+21:23:07 [INFO] faiss.loader: Could not load library with AVX2 support due to:
+ModuleNotFoundError("No module named 'faiss.swigfaiss_avx2'")
+21:23:07 [INFO] faiss.loader: Loading faiss.
+21:23:08 [INFO] faiss.loader: Successfully loaded faiss.
+21:23:19 [INFO] rvc_python.configs.config: Found GPU NVIDIA GeForce RTX 5060
+is_half:True, device:cuda
+21:23:19 [INFO] rvc_python.modules.vc.modules: Loading: D:\AI\Naira-RVC\voices\naira.pth
+D:\AI\Naira-RVC\.venv\lib\site-packages\torch\nn\utils\weight_norm.py:143: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+gin_channels: 256 self.spk_embed_dim: 109
+Model naira.pth loaded.
+21:23:20 [INFO] naira.tts.rvc: [RVC] rvc-python loaded — model=naira.pth device=cuda
+21:23:20 [INFO] naira-tts: Service siap. Health: {'engine': 'tts_rvc', 'status': 'ready', 'model_loaded': True, 'device': 'cuda', 'rvc_active': True, 'base_engine': 'f5', 'f5_worker_url': 'http://127.0.0.1:8766', 'f5_worker_active': True, 'f5_loaded': True, 'f5_error': None, 'base_voice': 'id-ID-GadisNeural', 'error': None}
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8765 (Press CTRL+C to quit)
+21:47:16 [INFO] naira-tts: [laptop-1792248436653] TTS request | voice=naira style=playful chars=78
+21:47:16 [INFO] naira.tts.rvc: [RVC] Tahap 1 — Base TTS: voice=id-ID-GadisNeural style=playful
+21:47:16 [INFO] naira.tts.rvc: [F5-Worker] Request synthesize ke http://127.0.0.1:8766 (style=playful)...
+21:47:18 [INFO] naira.tts.rvc: [F5-Worker] Selesai dalam 1.98s (389200 bytes)
+21:47:21 [INFO] naira.tts.rvc: [RVC] Base TTS selesai dalam 4.72s (259496 bytes)
+21:47:21 [INFO] naira.tts.rvc: [RVC] Tahap 2 — RVC convert: base_pitch=3st style_offset=+0 pitch=+3st index_rate=0.74
+21:47:24 [INFO] fairseq.tasks.hubert_pretraining: current directory is D:\AI\Naira-TTS-Server
+21:47:24 [INFO] fairseq.tasks.hubert_pretraining: HubertPretrainingTask Config {'_name': 'hubert_pretraining', 'data': 'metadata', 'fine_tuning': False, 'labels': ['km'], 'label_dir': 'label', 'label_rate': 50.0, 'sample_rate': 16000, 'normalize': False, 'enable_padding': False, 'max_keep_size': None, 'max_sample_size': 250000, 'min_sample_size': 32000, 'single_target': False, 'random_crop': True, 'pad_audio': False}
+21:47:25 [INFO] fairseq.models.hubert.hubert: HubertModel Config: {'_name': 'hubert', 'label_rate': 50.0, 'extractor_mode': default, 'encoder_layers': 12, 'encoder_embed_dim': 768, 'encoder_ffn_embed_dim': 3072, 'encoder_attention_heads': 12, 'activation_fn': gelu, 'layer_type': transformer, 'dropout': 0.1, 'attention_dropout': 0.1, 'activation_dropout': 0.0, 'encoder_layerdrop': 0.05, 'dropout_input': 0.1, 'dropout_features': 0.1, 'final_dim': 256, 'untie_final_proj': True, 'layer_norm_first': False, 'conv_feature_layers': '[(512,10,5)] + [(512,3,2)] * 4 + [(512,2,2)] * 2', 'conv_bias': False, 'logit_temp': 0.1, 'target_glu': False, 'feature_grad_mult': 0.1, 'mask_length': 10, 'mask_prob': 0.8, 'mask_selection': static, 'mask_other': 0.0, 'no_mask_overlap': False, 'mask_min_space': 1, 'mask_channel_length': 10, 'mask_channel_prob': 0.0, 'mask_channel_selection': static, 'mask_channel_other': 0.0, 'no_mask_channel_overlap': False, 'mask_channel_min_space': 1, 'conv_pos': 128, 'conv_pos_groups': 16, 'latent_temp': [2.0, 0.5, 0.999995], 'skip_masked': False, 'skip_nomask': False, 'checkpoint_activations': False, 'required_seq_len_multiple': 2, 'depthwise_conv_kernel_size': 31, 'attn_type': '', 'pos_enc_type': 'abs', 'fp16': False}
+21:47:46 [INFO] rvc_python.modules.vc.pipeline: Loading rmvpe model - base_models/rmvpe.pth
+21:48:10 [INFO] naira-tts: [laptop-1792248491069] TTS request | voice=naira style=pouty chars=72
+21:48:44 [INFO] naira.tts.rvc: [RVC] RVC selesai dalam 83.32s | total 88.04s (387884 bytes)
+21:48:44 [INFO] naira-tts: [laptop-1792248436653] OK | 387884 bytes | 88.04s
+21:48:44 [INFO] naira.tts.rvc: [RVC] Tahap 1 — Base TTS: voice=id-ID-GadisNeural style=pouty
+21:48:44 [INFO] naira.tts.rvc: [F5-Worker] Request synthesize ke http://127.0.0.1:8766 (style=pouty)...
+21:48:46 [INFO] naira.tts.rvc: [F5-Worker] Selesai dalam 1.44s (308304 bytes)
+21:48:46 [INFO] naira.tts.rvc: [RVC] Base TTS selesai dalam 1.44s (205564 bytes)
+21:48:46 [INFO] naira.tts.rvc: [RVC] Tahap 2 — RVC convert: base_pitch=3st style_offset=-1 pitch=+2st index_rate=0.72
+21:48:47 [INFO] naira.tts.rvc: [RVC] RVC selesai dalam 1.11s | total 2.55s (307244 bytes)
+21:48:47 [INFO] naira-tts: [laptop-1792248491069] OK | 307244 bytes | 36.23s

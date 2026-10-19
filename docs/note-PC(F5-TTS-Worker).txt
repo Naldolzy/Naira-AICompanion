@@ -1,0 +1,122 @@
+===================================================
+ NAIRA F5-TTS Worker Microservice (Port 8766)
+===================================================
+[OK] FFmpeg ditambahkan dari D:\Coding\tools\ffmpeg\bin
+[OK] Menggunakan venv F5-TTS: D:\AI\F5-TTS\.venv\Scripts\python.exe
+Memeriksa PyTorch CUDA...
+CUDA Ready: True
+Device: NVIDIA GeForce RTX 5060
+
+Menjalankan F5-TTS Service di http://127.0.0.1:8766 ...
+Tekan CTRL+C untuk menghentikan.
+===================================================
+21:16:32 [INFO] [F5-Worker] ==================================================
+21:16:32 [INFO] [F5-Worker]  NAIRA F5-TTS Worker Service (Port 8766)
+21:16:32 [INFO] [F5-Worker] ==================================================
+INFO:     Started server process [7908]
+INFO:     Waiting for application startup.
+21:16:32 [INFO] [F5-Worker] Memuat F5-TTS Engine (F5TTS_Base) ke cuda...
+21:16:36 [INFO] [F5-Worker] Checkpoint: D:\AI\F5-TTS\models\indo-v2\f5_tts_indo_v2.pt
+21:16:36 [INFO] [F5-Worker] Vocab     : D:\AI\F5-TTS\models\indo-v2\vocab.txt
+W1017 21:18:17.555294 7908 Lib\site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+21:19:15 [INFO] [F5-Worker] Loaded config dari D:\AI\F5-TTS\.venv\lib\site-packages\f5_tts\configs\F5TTS_Base.yaml: backbone=DiT
+21:19:15 [INFO] [F5-Worker] Memuat model F5-TTS (DiT) ...
+
+vocab :  D:\AI\F5-TTS\models\indo-v2\vocab.txt
+token :  custom
+model :  D:\AI\F5-TTS\models\indo-v2\f5_tts_indo_v2.pt
+
+21:19:36 [INFO] [F5-Worker] Memuat vocoder (vocos)...
+Download Vocos from huggingface charactr/vocos-mel-24khz
+21:19:37 [INFO] [F5-Worker] HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+21:19:37 [INFO] [F5-Worker] HTTP Request: HEAD https://huggingface.co/charactr/vocos-mel-24khz/resolve/main/config.yaml "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+21:19:37 [WARNING] [F5-Worker] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+21:19:37 [INFO] [F5-Worker] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/charactr/vocos-mel-24khz/0feb3fdd929bcd6649e0e7c5a688cf7dd012ef21/config.yaml?%2Fcharactr%2Fvocos-mel-24khz%2Fresolve%2Fmain%2Fconfig.yaml=&etag=%22538262138a8b43863802f279909f26ec31c766b3%22 "HTTP/1.1 200 OK"
+21:19:37 [INFO] [F5-Worker] HTTP Request: HEAD https://huggingface.co/charactr/vocos-mel-24khz/resolve/main/pytorch_model.bin "HTTP/1.1 302 Found"
+21:19:39 [INFO] [F5-Worker] Memproses reference audio: D:\AI\F5-TTS\test-audio\ref_reporter.mp3
+Converting audio...
+Audio is over 12s, clipping short. (2)
+Using custom reference text...
+
+ref_text   Ini merupakan sebuah tes dari ef faif TTS Indonesia versi kedua. Rasanya lebih natural dari versi pertama bahkan bisa ee ucapkan filler. Lisensi model ini adalah Creative Commons Attribution four International License yang berarti model ini tidak ditujukan untuk tujuan komersil atau hal lainnya seperti impersonasi.
+21:19:43 [INFO] [F5-Worker] Reference audio berhasil dicache di memori!
+21:19:43 [INFO] [F5-Worker] F5-TTS Worker SIAP dalam 190.48 detik! Siap menerima request di port 8766.
+21:19:43 [INFO] [F5-Worker] GPU warmup: menjalankan inferensi dummy...
+D:\AI\F5-TTS\.venv\lib\site-packages\torchaudio\_backend\utils.py:213: UserWarning: In 2.9, this function's implementation will be changed to use torchaudio.load_with_torchcodec` under the hood. Some parameters like ``normalize``, ``format``, ``buffer_size``, and ``backend`` will be ignored. We recommend that you port your code to rely directly on TorchCodec's decoder instead: https://docs.pytorch.org/torchcodec/stable/generated/torchcodec.decoders.AudioDecoder.html#torchcodec.decoders.AudioDecoder.
+  warnings.warn(
+gen_text 0 Halo, tes satu dua tiga.
+
+
+21:20:16 [INFO] [F5-Worker] GPU warmup selesai dalam 33.34s. Inferensi berikutnya akan jauh lebih cepat!
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8766 (Press CTRL+C to quit)
+
+===================================================
+ NAIRA F5-TTS Worker Microservice (Port 8766)
+===================================================
+[OK] FFmpeg ditambahkan dari D:\Coding\tools\ffmpeg\bin
+[OK] Menggunakan venv F5-TTS: D:\AI\F5-TTS\.venv\Scripts\python.exe
+Memeriksa PyTorch CUDA...
+CUDA Ready: True
+Device: NVIDIA GeForce RTX 5060
+
+Menjalankan F5-TTS Service di http://127.0.0.1:8766 ...
+Tekan CTRL+C untuk menghentikan.
+===================================================
+21:16:32 [INFO] [F5-Worker] ==================================================
+21:16:32 [INFO] [F5-Worker]  NAIRA F5-TTS Worker Service (Port 8766)
+21:16:32 [INFO] [F5-Worker] ==================================================
+INFO:     Started server process [7908]
+INFO:     Waiting for application startup.
+21:16:32 [INFO] [F5-Worker] Memuat F5-TTS Engine (F5TTS_Base) ke cuda...
+21:16:36 [INFO] [F5-Worker] Checkpoint: D:\AI\F5-TTS\models\indo-v2\f5_tts_indo_v2.pt
+21:16:36 [INFO] [F5-Worker] Vocab     : D:\AI\F5-TTS\models\indo-v2\vocab.txt
+W1017 21:18:17.555294 7908 Lib\site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+21:19:15 [INFO] [F5-Worker] Loaded config dari D:\AI\F5-TTS\.venv\lib\site-packages\f5_tts\configs\F5TTS_Base.yaml: backbone=DiT
+21:19:15 [INFO] [F5-Worker] Memuat model F5-TTS (DiT) ...
+
+vocab :  D:\AI\F5-TTS\models\indo-v2\vocab.txt
+token :  custom
+model :  D:\AI\F5-TTS\models\indo-v2\f5_tts_indo_v2.pt
+
+21:19:36 [INFO] [F5-Worker] Memuat vocoder (vocos)...
+Download Vocos from huggingface charactr/vocos-mel-24khz
+21:19:37 [INFO] [F5-Worker] HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+21:19:37 [INFO] [F5-Worker] HTTP Request: HEAD https://huggingface.co/charactr/vocos-mel-24khz/resolve/main/config.yaml "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+21:19:37 [WARNING] [F5-Worker] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+21:19:37 [INFO] [F5-Worker] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/charactr/vocos-mel-24khz/0feb3fdd929bcd6649e0e7c5a688cf7dd012ef21/config.yaml?%2Fcharactr%2Fvocos-mel-24khz%2Fresolve%2Fmain%2Fconfig.yaml=&etag=%22538262138a8b43863802f279909f26ec31c766b3%22 "HTTP/1.1 200 OK"
+21:19:37 [INFO] [F5-Worker] HTTP Request: HEAD https://huggingface.co/charactr/vocos-mel-24khz/resolve/main/pytorch_model.bin "HTTP/1.1 302 Found"
+21:19:39 [INFO] [F5-Worker] Memproses reference audio: D:\AI\F5-TTS\test-audio\ref_reporter.mp3
+Converting audio...
+Audio is over 12s, clipping short. (2)
+Using custom reference text...
+
+ref_text   Ini merupakan sebuah tes dari ef faif TTS Indonesia versi kedua. Rasanya lebih natural dari versi pertama bahkan bisa ee ucapkan filler. Lisensi model ini adalah Creative Commons Attribution four International License yang berarti model ini tidak ditujukan untuk tujuan komersil atau hal lainnya seperti impersonasi.
+21:19:43 [INFO] [F5-Worker] Reference audio berhasil dicache di memori!
+21:19:43 [INFO] [F5-Worker] F5-TTS Worker SIAP dalam 190.48 detik! Siap menerima request di port 8766.
+21:19:43 [INFO] [F5-Worker] GPU warmup: menjalankan inferensi dummy...
+D:\AI\F5-TTS\.venv\lib\site-packages\torchaudio\_backend\utils.py:213: UserWarning: In 2.9, this function's implementation will be changed to use torchaudio.load_with_torchcodec` under the hood. Some parameters like ``normalize``, ``format``, ``buffer_size``, and ``backend`` will be ignored. We recommend that you port your code to rely directly on TorchCodec's decoder instead: https://docs.pytorch.org/torchcodec/stable/generated/torchcodec.decoders.AudioDecoder.html#torchcodec.decoders.AudioDecoder.
+  warnings.warn(
+gen_text 0 Halo, tes satu dua tiga.
+
+
+21:20:16 [INFO] [F5-Worker] GPU warmup selesai dalam 33.34s. Inferensi berikutnya akan jauh lebih cepat!
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8766 (Press CTRL+C to quit)
+INFO:     127.0.0.1:50715 - "GET /health HTTP/1.1" 200 OK
+21:47:16 [INFO] [F5-Worker] Synthesizing: 'serius banget baca jurnal politap, mau bikin skripsi atau pu...' | style=playful speed=0.67
+gen_text 0 serius banget baca jurnal politap, mau bikin skripsi atau pura-pura sibuk nih?
+
+
+D:\AI\F5-TTS\.venv\lib\site-packages\torchaudio\_backend\utils.py:337: UserWarning: In 2.9, this function's implementation will be changed to use torchaudio.save_with_torchcodec` under the hood. Some parameters like format, encoding, bits_per_sample, buffer_size, and ``backend`` will be ignored. We recommend that you port your code to rely directly on TorchCodec's encoder instead: https://docs.pytorch.org/torchcodec/stable/generated/torchcodec.encoders.AudioEncoder
+  warnings.warn(
+21:47:18 [INFO] [F5-Worker] Synthesize selesai dalam 1.91s (389200 bytes)
+INFO:     127.0.0.1:60256 - "POST /synthesize HTTP/1.1" 200 OK
+21:48:44 [INFO] [F5-Worker] Synthesizing: 'eh, itu log server gw kok dibuka-buka? mau nyari celah ya bi...' | style=pouty speed=0.78
+gen_text 0 eh, itu log server gw kok dibuka-buka? mau nyari celah ya biar gw error?
+
+
+21:48:46 [INFO] [F5-Worker] Synthesize selesai dalam 1.43s (308304 bytes)
+INFO:     127.0.0.1:60258 - "POST /synthesize HTTP/1.1" 200 OK

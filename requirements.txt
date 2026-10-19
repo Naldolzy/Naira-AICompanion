@@ -1,0 +1,52 @@
+# === Core Backend ===
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+websockets>=12.0
+python-dotenv>=1.0.0
+httpx>=0.27.0
+pydantic>=2.7.0
+
+# === Database ===
+sqlalchemy>=2.0.0
+
+# === LLM / AI ===
+# Tidak perlu install library LLM khusus karena pakai HTTP langsung
+# (Claude, OpenAI, Gemini via httpx)
+
+# === STT — Speech to Text ===
+faster-whisper>=1.0.0
+
+# === TTS — Text to Speech ===
+# Pilih salah satu (atau beberapa):
+# Opsi 1: gTTS (Google TTS, paling mudah, butuh internet)
+gtts>=2.5.0
+
+# Opsi 2: pyttsx3 (offline, kualitas standar)
+# pyttsx3>=2.90
+
+# Opsi 3: XTTS-v2 via Coqui TTS (kualitas terbaik, ~2GB model)
+# TTS>=0.22.0
+
+# Opsi 4: Edge TTS (online, kualitas sangat baik)
+edge-tts>=6.1.9
+
+# Opsi 5: F5-TTS (kualitas terbaik, lokal)
+f5-tts>=0.1.0
+
+# === Vector Database (Long-term Memory) ===
+chromadb>=0.5.0
+
+# === VTube Studio Bridge ===
+# websockets sudah include di atas
+
+# === Development Tools ===
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+httpx>=0.27.0   # Untuk testing FastAPI
+
+psutil>=5.9.0
+pywin32>=306  # Windows active window detection
+
+# === Screen Capture (Fase 9 - Vision) ===
+mss>=9.0.0     # Fast cross-platform screen capture
+Pillow>=10.0.0 # Image resize + encode before sending to vision LLM

@@ -1,0 +1,517 @@
+"""
+rvc_provider.py — Pipeline TTS + RVC v2 untuk Naira PC Service.
+
+Cara Kerja (2 Tahap):
+  Tahap 1 (Base TTS):
+    Teks bahasa Indonesia dibaca oleh edge-tts (id-ID-GadisNeural).
+    Menghasilkan intonasi & ritme bahasa Indonesia yang 100% fasih & alami.
+
+  Tahap 2 (RVC v2 Voice Conversion):
+    Audio dari Tahap 1 diproses oleh RVC v2 di CUDA (RTX 5060).
+    Mengubah timbre vokal menjadi suara karakter cewek imut (model .pth).
+    Pitch di-shift +6 s/d +12 semitone agar terdengar lebih muda & anime.
+
+Graceful Fallback:
+  - Jika file model .pth belum dimasukkan user → kembalikan audio Base TTS
+    tanpa crash. Server tetap berjalan dengan log warning.
+  - Jika RVC inference gagal → kembalikan audio Base TTS + log error.
+
+Dependencies (install di PC venv):
+  edge-tts>=6.1.9
+  numpy
+  scipy
+  soundfile
+  torch (dengan CUDA)
+  torchaudio
+
+RVC core (pilih salah satu):
+  Opsi A (Rekomendasi): rvc-python
+    pip install rvc-python
+  Opsi B (Manual): rvc-infer minimal dari repo
+    https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+
+Bobot pendukung (taruh di folder yang sama dengan model .pth):
+  - hubert_base.pt  : https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/hubert_base.pt
+  - rmvpe.pt        : https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import logging
+import os
+import tempfile
+import time
+from pathlib import Path
+from typing import Optional
+
+from .base_provider import TTSProvider, ProviderHealth
+
+log = logging.getLogger("naira.tts.rvc")
+
+# ─────────────────────────────────────────────
+# Mapping style emosi → pitch shift & index rate
+#
+# f0_up_key   : Pitch shift dalam semitone (integer, + = naik / lebih imut)
+# index_rate  : Seberapa kuat warna suara karakter (0.0–1.0)
+#               Lebih tinggi = lebih mirip karakter, tapi bisa kurangi kejelasan
+# ─────────────────────────────────────────────
+# Prosody Edge-TTS + pitch/index RVC per emosi.
+# Rate/pitch di sini sengaja moderat karena RVC juga menggeser F0.
+# Ini titik awal untuk A/B test, bukan nilai universal untuk semua model suara.
+_STYLE_PARAMS: dict[str, dict] = {
+    "neutral":      {"rate": "+0%",  "pitch": "+0Hz",  "volume": "+0%", "f0_up_key": 6, "index_rate": 0.72},
+    "playful":      {"rate": "+8%",  "pitch": "+5Hz",  "volume": "+1%", "f0_up_key": 6, "index_rate": 0.74},
+    "smug":         {"rate": "+2%",  "pitch": "+3Hz",  "volume": "+0%", "f0_up_key": 6, "index_rate": 0.72},
+    "caring":       {"rate": "-8%",  "pitch": "-3Hz",  "volume": "-2%", "f0_up_key": 5, "index_rate": 0.70},
+    "pouty":        {"rate": "-8%",  "pitch": "-5Hz",  "volume": "-1%", "f0_up_key": 5, "index_rate": 0.72},
+    "excited":      {"rate": "+14%", "pitch": "+8Hz",  "volume": "+2%", "f0_up_key": 7, "index_rate": 0.74},
+    "flustered":    {"rate": "+7%",  "pitch": "+6Hz",  "volume": "+1%", "f0_up_key": 7, "index_rate": 0.75},
+    # Alias / fallback
+    "cute":         {"rate": "+5%",  "pitch": "+4Hz",  "volume": "+1%", "f0_up_key": 6, "index_rate": 0.74},
+    "mock_annoyed": {"rate": "-3%",  "pitch": "-2Hz",  "volume": "+0%", "f0_up_key": 6, "index_rate": 0.72},
+    "surprised":    {"rate": "+10%", "pitch": "+7Hz",  "volume": "+2%", "f0_up_key": 7, "index_rate": 0.74},
+    "laughing":     {"rate": "+8%",  "pitch": "+5Hz",  "volume": "+2%", "f0_up_key": 6, "index_rate": 0.75},
+    "gentle":       {"rate": "-8%",  "pitch": "-3Hz",  "volume": "-2%", "f0_up_key": 5, "index_rate": 0.69},
+    "sarcastic":    {"rate": "+1%",  "pitch": "+2Hz",  "volume": "+0%", "f0_up_key": 6, "index_rate": 0.72},
+}
+_DEFAULT_STYLE_PARAMS = _STYLE_PARAMS["neutral"]
+
+
+class RvcTtsProvider(TTSProvider):
+    """
+    Pipeline: Edge-TTS (id-ID-GadisNeural) → RVC v2 CUDA (suara Naira imut).
+
+    - Base TTS menggunakan edge-tts untuk pelafalan & intonasi bahasa Indonesia.
+    - RVC v2 mengubah timbre vokal ke karakter imut via model .pth pengguna.
+    - Jika model .pth tidak ditemukan, fallback ke output Base TTS langsung.
+
+    Konfigurasi via .env (lihat .env.example):
+      RVC_MODEL_PATH   : Path ke file model .pth (wajib untuk RVC aktif)
+      RVC_INDEX_PATH   : Path ke file .index (opsional, tingkatkan kualitas)
+      RVC_PITCH_SHIFT  : Pitch shift default semitone (override oleh style)
+      RVC_F0_METHOD    : Metode ekstraksi pitch: rmvpe (default) | pm | harvest | crepe
+      BASE_TTS_VOICE   : Suara edge-tts (default: id-ID-GadisNeural)
+      BASE_TTS_RATE    : Kecepatan baca edge-tts, misal +0%, -5%, +10%
+    """
+
+    ENGINE_NAME = "tts_rvc"
+
+    def __init__(
+        self,
+        device: str = "auto",
+        voice_dir: Path = Path("voices"),
+        output_dir: Path = Path("runtime/audio"),
+    ):
+        self._device_pref = device
+        self._voice_dir = Path(voice_dir)
+        self._output_dir = Path(output_dir)
+
+        # Baca konfigurasi RVC dari environment
+        self._model_path: Optional[Path] = self._resolve_path(
+            os.getenv("RVC_MODEL_PATH", ""), voice_dir
+        )
+        self._index_path: Optional[Path] = self._resolve_path(
+            os.getenv("RVC_INDEX_PATH", ""), voice_dir
+        )
+        self._f0_method: str = os.getenv("RVC_F0_METHOD", "rmvpe")
+        self._default_pitch: int = int(os.getenv("RVC_PITCH_SHIFT", "8"))
+        self._base_voice: str = os.getenv("BASE_TTS_VOICE", "id-ID-GadisNeural")
+        self._base_rate: str = os.getenv("BASE_TTS_RATE", "+0%")
+
+        # State internal
+        self._rvc_loaded: bool = False
+        self._rvc_infer = None          # Instance RVC infer (lazy load)
+        self._load_error: Optional[str] = None
+        self._device: str = device
+
+        self._output_dir.mkdir(parents=True, exist_ok=True)
+        self._voice_dir.mkdir(parents=True, exist_ok=True)
+
+        log.info(f"[RVC] Provider init — base_voice={self._base_voice} f0={self._f0_method}")
+        if self._model_path:
+            log.info(f"[RVC] Model path: {self._model_path}")
+        else:
+            log.warning("[RVC] RVC_MODEL_PATH tidak diset. Hanya Base TTS aktif (fallback mode).")
+
+    # ──────────────────────────────────────────
+    # Helpers
+    # ──────────────────────────────────────────
+
+    @staticmethod
+    def _resolve_path(raw: str, voice_dir: Path) -> Optional[Path]:
+        """Resolve path model: coba absolute dulu, lalu relatif terhadap voice_dir."""
+        if not raw or not raw.strip():
+            return None
+        p = Path(raw.strip())
+        if p.is_absolute():
+            return p if p.exists() else None
+        # Coba relatif ke voice_dir
+        candidate = Path(voice_dir) / p
+        if candidate.exists():
+            return candidate
+        # Coba relatif ke CWD
+        if p.exists():
+            return p
+        return None
+
+    def _resolve_device(self) -> str:
+        """Resolve device string ke 'cuda' atau 'cpu'."""
+        if self._device_pref == "auto":
+            try:
+                import torch
+                return "cuda" if torch.cuda.is_available() else "cpu"
+            except ImportError:
+                return "cpu"
+        return self._device_pref
+
+    # ──────────────────────────────────────────
+    # Load model (dipanggil sekali saat startup)
+    # ──────────────────────────────────────────
+
+    def load_model(self) -> None:
+        """
+        Muat model RVC v2 ke GPU.
+        Jika model .pth tidak ada → server tetap jalan dalam Base TTS-only mode.
+        """
+        self._load_error = None
+        self._device = self._resolve_device()
+
+        log.info(f"[RVC] Load model — device={self._device}")
+
+        # ── Validasi edge-tts tersedia ───────────────────────────────────────
+        try:
+            import edge_tts  # noqa: F401
+            log.info("[RVC] edge-tts: OK")
+        except ImportError:
+            self._load_error = "edge-tts tidak terinstall. Jalankan: pip install edge-tts"
+            log.error(f"[RVC] {self._load_error}")
+            return   # Tanpa base TTS, provider tidak bisa berfungsi sama sekali
+
+        # ── Muat RVC (opsional — fallback aman jika gagal) ──────────────────
+        if not self._model_path:
+            log.warning("[RVC] Tidak ada model .pth → Berjalan dalam Base TTS-only mode.")
+            self._rvc_loaded = False
+            return
+
+        if not self._model_path.exists():
+            log.warning(f"[RVC] File model tidak ditemukan: {self._model_path}")
+            log.warning("[RVC] Berjalan dalam Base TTS-only mode hingga file .pth dimasukkan.")
+            self._rvc_loaded = False
+            return
+
+        try:
+            self._load_rvc_engine()
+        except Exception as e:
+            log.error(f"[RVC] Gagal muat engine RVC: {e}")
+            log.warning("[RVC] Fallback ke Base TTS-only mode.")
+            self._rvc_loaded = False
+            self._load_error = str(e)
+
+    def _load_rvc_engine(self) -> None:
+        """
+        Coba load RVC infer. Mendukung dua cara:
+          1. rvc-python (pip install rvc-python) — paling mudah
+          2. Modul infer manual dari RVC WebUI repo (jika user clone manual)
+        """
+        # ── Cara 1: rvc-python package ───────────────────────────────────────
+        try:
+            from rvc_python.infer import RVCInference  # type: ignore
+            infer = RVCInference(device=self._device)
+            infer.load_model(
+                str(self._model_path),
+                version="v2",
+                index_path=str(self._index_path) if self._index_path else "",
+            )
+            self._rvc_infer = infer
+            self._rvc_loaded = True
+            log.info(f"[RVC] rvc-python loaded — model={self._model_path.name} device={self._device}")
+            return
+        except ImportError:
+            log.info("[RVC] rvc-python tidak ditemukan, coba cara alternatif...")
+        except Exception as e:
+            log.warning(f"[RVC] rvc-python gagal: {e}")
+
+        # ── Cara 2: rvclib (pip install rvclib) ──────────────────────────────
+        try:
+            import rvclib  # type: ignore
+            self._rvc_infer = rvclib
+            self._rvc_model_path = str(self._model_path)
+            self._rvc_index_path = str(self._index_path) if self._index_path else ""
+            self._rvc_loaded = True
+            log.info(f"[RVC] rvclib loaded — model={self._model_path.name}")
+            return
+        except ImportError:
+            pass
+
+        # ── Tidak ada library RVC yang tersedia ──────────────────────────────
+        raise ImportError(
+            "Tidak ada library RVC yang terinstall.\n"
+            "Pilih salah satu:\n"
+            "  pip install rvc-python\n"
+            "atau:\n"
+            "  pip install rvclib"
+        )
+
+    # ──────────────────────────────────────────
+    # TTSProvider interface
+    # ──────────────────────────────────────────
+
+    def health(self) -> ProviderHealth:
+        if self._load_error and not self._rvc_loaded:
+            # Ada error load tapi base TTS masih bisa berfungsi → degraded, bukan error total
+            if "edge-tts tidak terinstall" in self._load_error:
+                status = "error"
+                loaded = False
+            else:
+                status = "degraded"   # Base TTS OK, RVC gagal → masih bisa jalan
+                loaded = True
+        else:
+            status = "ready"
+            loaded = True
+
+        return {
+            "engine": self.ENGINE_NAME,
+            "status": status,
+            "model_loaded": loaded,
+            "device": self._device,
+            "rvc_active": self._rvc_loaded,
+            "base_voice": self._base_voice,
+            "error": self._load_error if status == "error" else None,
+        }
+
+    def list_voices(self) -> list[dict]:
+        rvc_label = (
+            f"Naira ({self._model_path.stem})"
+            if (self._model_path and self._model_path.exists())
+            else "Naira (Base TTS only — letakkan file .pth di folder voices/)"
+        )
+        return [
+            {
+                "id": "naira",
+                "label": rvc_label,
+                "description": (
+                    f"Pipeline: {self._base_voice} (Base TTS) → RVC v2 CUDA (Naira Voice). "
+                    f"RVC aktif: {self._rvc_loaded}. "
+                    f"F0 method: {self._f0_method}."
+                ),
+                "available": True,  # Selalu tersedia (minimal Base TTS)
+                "rvc_active": self._rvc_loaded,
+            }
+        ]
+
+    def synthesize(self, text: str, voice_id: str, style: str) -> bytes:
+        """
+        Main pipeline: Base TTS (Edge-TTS) → RVC v2 Conversion.
+        Return: WAV bytes.
+        """
+        t0 = time.perf_counter()
+
+        # ── Tahap 1: Base TTS ────────────────────────────────────────────────
+        log.info(f"[RVC] Tahap 1 — Base TTS: voice={self._base_voice} style={style}")
+        base_wav_bytes = self._run_base_tts(text, style)
+        t1 = time.perf_counter()
+        log.info(f"[RVC] Base TTS selesai dalam {t1-t0:.2f}s ({len(base_wav_bytes)} bytes)")
+
+        # ── Tahap 2: RVC Voice Conversion ───────────────────────────────────
+        if not self._rvc_loaded:
+            log.warning("[RVC] RVC tidak aktif → kembalikan output Base TTS langsung.")
+            return base_wav_bytes
+
+        style_params = _STYLE_PARAMS.get(style, _DEFAULT_STYLE_PARAMS)
+        pitch_shift = style_params["f0_up_key"]
+        index_rate = style_params["index_rate"]
+
+        log.info(f"[RVC] Tahap 2 — RVC convert: pitch={pitch_shift}st index_rate={index_rate}")
+        try:
+            rvc_wav_bytes = self._run_rvc(base_wav_bytes, pitch_shift, index_rate)
+            t2 = time.perf_counter()
+            log.info(
+                f"[RVC] RVC selesai dalam {t2-t1:.2f}s | total {t2-t0:.2f}s "
+                f"({len(rvc_wav_bytes)} bytes)"
+            )
+            return rvc_wav_bytes
+        except Exception as e:
+            log.error(f"[RVC] RVC gagal, fallback ke Base TTS: {e}")
+            return base_wav_bytes
+
+    # ──────────────────────────────────────────
+    # Implementasi internal
+    # ──────────────────────────────────────────
+
+    def _run_base_tts(self, text: str, style: str = "neutral") -> bytes:
+        """
+        Jalankan Edge-TTS dengan prosody berdasarkan emosi.
+        Return: WAV bytes untuk tahap RVC.
+        """
+        import asyncio
+        try:
+            return asyncio.run(self._edge_tts_async(text, style))
+        except RuntimeError:
+            # Jika ada event loop aktif, jalankan coroutine di thread terpisah.
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+                return ex.submit(asyncio.run, self._edge_tts_async(text, style)).result()
+
+    async def _edge_tts_async(self, text: str, style: str = "neutral") -> bytes:
+        """Edge-TTS → WAV, dengan rate/pitch/volume sesuai style emosi."""
+        import edge_tts
+        import io
+
+        normalized_style = (style or "neutral").strip().lower()
+        prosody = _STYLE_PARAMS.get(normalized_style, _DEFAULT_STYLE_PARAMS)
+
+        # BASE_TTS_RATE tetap menjadi baseline bila dikonfigurasi di .env.
+        # Mapping rate emosi dipakai jika baseline default; jika .env memakai nilai
+        # khusus, rate khusus itu dipertahankan agar tidak terjadi penumpukan rate.
+        rate = prosody["rate"] if self._base_rate in ("+0%", "0%", "") else self._base_rate
+
+        communicate = edge_tts.Communicate(
+            text=text,
+            voice=self._base_voice,
+            rate=rate,
+            pitch=prosody["pitch"],
+            volume=prosody["volume"],
+        )
+
+        # Kumpulkan chunks audio mentah (format MP3 dari edge-tts)
+        mp3_buf = io.BytesIO()
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                mp3_buf.write(chunk["data"])
+
+        mp3_bytes = mp3_buf.getvalue()
+        if not mp3_bytes:
+            raise RuntimeError("edge-tts menghasilkan audio kosong. Cek koneksi internet atau nama suara.")
+
+        # Konversi MP3 → WAV (dibutuhkan oleh RVC)
+        return self._mp3_to_wav(mp3_bytes)
+
+    def _mp3_to_wav(self, mp3_bytes: bytes) -> bytes:
+        """Konversi MP3 bytes → WAV bytes menggunakan torchaudio atau scipy."""
+        import io
+
+        # ── Coba torchaudio ──────────────────────────────────────────────────
+        try:
+            import torch
+            import torchaudio
+
+            buf_in = io.BytesIO(mp3_bytes)
+            waveform, sr = torchaudio.load(buf_in, format="mp3")
+
+            # Resample ke 16kHz (optimal untuk RMVPE pitch extraction)
+            if sr != 16000:
+                resampler = torchaudio.transforms.Resample(orig_freq=sr, new_freq=16000)
+                waveform = resampler(waveform)
+                sr = 16000
+
+            buf_out = io.BytesIO()
+            torchaudio.save(buf_out, waveform, sr, format="wav")
+            return buf_out.getvalue()
+
+        except Exception as e:
+            log.debug(f"[RVC] torchaudio MP3→WAV gagal ({e}), coba soundfile...")
+
+        # ── Fallback: soundfile + scipy ──────────────────────────────────────
+        try:
+            import soundfile as sf
+            import numpy as np
+            from scipy.signal import resample_poly
+
+            # soundfile tidak bisa baca MP3 langsung — tulis ke tempfile
+            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
+                f.write(mp3_bytes)
+                tmp_mp3 = f.name
+
+            try:
+                data, sr = sf.read(tmp_mp3, dtype="float32")
+            finally:
+                Path(tmp_mp3).unlink(missing_ok=True)
+
+            # Resample ke 16kHz jika perlu
+            if sr != 16000:
+                ratio_num, ratio_den = 16000, sr
+                from math import gcd
+                g = gcd(ratio_num, ratio_den)
+                data = resample_poly(data, ratio_num // g, ratio_den // g)
+                sr = 16000
+
+            buf_out = io.BytesIO()
+            sf.write(buf_out, data, sr, format="WAV", subtype="PCM_16")
+            return buf_out.getvalue()
+
+        except Exception as e:
+            raise RuntimeError(f"Gagal konversi MP3 ke WAV: {e}") from e
+
+    def _run_rvc(self, wav_bytes: bytes, pitch_shift: int, index_rate: float) -> bytes:
+        """
+        Jalankan RVC v2 inference pada WAV bytes input.
+        Return: WAV bytes hasil konversi suara.
+        """
+        import io
+        import torch
+        from fairseq.data.dictionary import Dictionary
+
+        torch.serialization.add_safe_globals([Dictionary])
+
+        # ── Tulis input ke tempfile (RVC butuh path file) ────────────────────
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f_in:
+            f_in.write(wav_bytes)
+            tmp_in = f_in.name
+
+        tmp_out = tmp_in.replace(".wav", "_rvc.wav")
+
+        try:
+            # rvc-python: parameter inference disetel via set_params(),
+            # sedangkan infer_file() hanya menerima input_path dan output_path.
+            if hasattr(self._rvc_infer, "infer_file"):
+                self._rvc_infer.set_params(
+                    f0up_key=int(pitch_shift),
+                    f0method=self._f0_method,
+                    index_rate=float(index_rate),
+                    filter_radius=3,
+                    rms_mix_rate=0.25,
+                    protect=0.40,
+                )
+                self._rvc_infer.infer_file(
+                    input_path=tmp_in,
+                    output_path=tmp_out,
+                )
+
+            # Fallback alternatif jika objek memang menyediakan rvclib API.
+            elif hasattr(self._rvc_infer, "infer"):
+                self._rvc_infer.infer(
+                    input_path=tmp_in,
+                    output_path=tmp_out,
+                    model_path=self._rvc_model_path,
+                    index_path=getattr(self, "_rvc_index_path", ""),
+                    f0_up_key=pitch_shift,
+                    f0_method=self._f0_method,
+                    index_rate=index_rate,
+                )
+
+            else:
+                raise RuntimeError("Interface RVC tidak dikenali. Periksa versi library.")
+
+            # Baca output WAV
+            output_path = Path(tmp_out)
+            if not output_path.exists():
+                raise RuntimeError(f"File output RVC tidak ditemukan: {tmp_out}")
+
+            result_bytes = output_path.read_bytes()
+            if len(result_bytes) < 100:
+                raise RuntimeError(f"Output RVC terlalu kecil ({len(result_bytes)} bytes) — kemungkinan gagal.")
+
+            return result_bytes
+
+        finally:
+            # Bersihkan tempfiles
+            Path(tmp_in).unlink(missing_ok=True)
+            Path(tmp_out).unlink(missing_ok=True)
+
+    # ──────────────────────────────────────────
+
+    def _output_filename(self) -> Path:
+        ts = int(time.time() * 1000)
+        return self._output_dir / f"naira_{ts}.wav"
